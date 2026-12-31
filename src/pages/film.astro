@@ -1,0 +1,86 @@
+---
+/** Local only: the scroll film. Night, a sip, into her head, down the coffee, sunrise. */
+import "@fontsource-variable/archivo/wdth.css";
+import Base from "../layouts/Base.astro";
+import { site } from "../data/site";
+const LENGTH = 13.4;
+/** [from, to] in screens of scrolling. Figures and wording come from the resume. */
+const numbers = [
+  { at: [7.0, 7.95], big: "$65M", head: "more revenue at Walmart", body: "I integrated an API that works out drug prices as they change." },
+  { at: [8.2, 9.05], big: "93%", head: "shorter lead time at Intrax", body: "I built a self-service promo code system, so nobody has to wait for an engineer." },
+  { at: [9.3, 10.1], big: "13", head: "microservices in Clothverse", body: "I designed them in Node.js and Spring Boot, with Kafka carrying the messages." },
+];
+---
+<Base>
+  <main id="main" class="film" data-film style={`--len:${LENGTH}`}>
+    <div class="stage"><div class="host" data-host></div><div class="veil" data-veil></div>
+      <section class="cap open" data-at="-1,0.75">
+        <h1><span>Vaidehi</span> <span>Joshi</span></h1>
+        <p class="lede">I build <strong>multi-agent AI systems</strong>, and the data and cloud infrastructure underneath them.</p>
+        <p class="hint" aria-hidden="true">Scroll to come in</p>
+      </section>
+      <p class="cap line left" data-at="1.35,2.2">I'm just a girl, standing in front of a bug,</p>
+      <p class="cap line right" data-at="2.45,3.45">pretending she knows what went wrong.</p>
+      <section class="cap line low" data-at="4.95,5.75"><h2>It's busy in here.</h2><p>Mostly agents, talking to other agents.</p></section>
+      {numbers.map((n) => <section class="cap fact" data-at={n.at.join(",")}><h2><span class="sr">{n.big} </span>{n.head}</h2><p>{n.body}</p></section>)}
+      <p class="cap line low" data-at="10.3,11.1">Okay. More coffee.</p>
+      <section class="cap end" data-at="12.75,99">
+        <h2>Good morning.</h2>
+        <p>I came back with ideas. Want to build one?</p>
+        <p class="links"><a class="main" href={`mailto:${site.email}`}>Email me</a><a href={site.resume}>Resume</a><a href={site.github}>GitHub</a><a href={site.linkedin}>LinkedIn</a></p>
+      </section>
+      <p class="load" data-load>Making coffee…</p>
+    </div>
+  </main>
+</Base>
+<script>
+  import { LENGTH, WAKE, makeFilm } from "../lab/film/film";
+  const root = document.querySelector<HTMLElement>("[data-film]")!, host = root.querySelector<HTMLElement>("[data-host]")!, veil = root.querySelector<HTMLElement>("[data-veil]")!, load = root.querySelector<HTMLElement>("[data-load]")!;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const caps = [...root.querySelectorAll<HTMLElement>("[data-at]")].map((el) => ({ el, at: el.dataset.at!.split(",").map(Number), on: -1 }));
+  const ease = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+  const onFrame = (t: number) => {
+    for (const c of caps) {
+      const [a, b] = c.at, i = still ? +(t >= a - 0.1) : ease((t - a) / 0.3), o = still ? +(t <= b + 0.1) : 1 - ease((t - b + 0.3) / 0.3), v = Math.min(i, o); if (v === c.on) continue; c.on = v;
+      c.el.style.opacity = String(v); c.el.style.visibility = v < 0.01 ? "hidden" : "visible"; c.el.style.translate = `0 ${(1 - i) * 28 - (1 - o) * 28}px`;
+    }
+    veil.style.opacity = String(still ? 0 : ease(1 - Math.abs(t - WAKE) / 0.16));
+  };
+  const start = async () => {
+    try { await document.fonts.load("850 40px 'Archivo Variable'", "$65M93%1"); } catch { /* the fallback font is fine */ }
+    try {
+      const film = makeFilm(host, { still, onFrame }), read = () => film.seek((scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)) * LENGTH);
+      addEventListener("scroll", read, { passive: true }); addEventListener("resize", read); read(); root.dataset.ready = "";
+    } catch (e) { console.error(e); root.dataset.flat = ""; }
+    load.remove();
+  };
+  requestAnimationFrame(() => setTimeout(start, 30));
+</script>
+<style>
+  .film { height: calc((var(--len) + 1) * 100vh); background: #0b0820; color: #f4f0ff; }
+  .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #0b0820; }
+  .host, .veil { position: absolute; inset: 0; } .host { opacity: 0; transition: opacity 1.2s; } [data-ready] .host { opacity: 1; }
+  .host :global(canvas) { display: block; width: 100%; height: 100%; }
+  .veil { background: #2a1009; opacity: 0; pointer-events: none; }
+  .cap { position: absolute; margin: 0; visibility: hidden; opacity: 0; } .open { visibility: visible; opacity: 1; }
+  .cap p { margin: 0; text-wrap: pretty; } h1, h2, .line { font-family: "Archivo Variable", sans-serif; font-weight: 850; font-stretch: 110%; letter-spacing: -0.035em; margin: 0; text-wrap: balance; }
+  .open { left: clamp(1.25rem, 4vw, 4.5rem); bottom: clamp(1.5rem, 7vh, 5rem); width: min(44vw, 46rem); }
+  h1 { font-size: min(8vw, 19vh, 11rem); line-height: 0.86; letter-spacing: -0.045em; margin-left: -0.04em; } h1 span { display: block; }
+  .lede { margin-top: clamp(1rem, 3vh, 1.75rem) !important; max-width: 30rem; font-size: clamp(1.0625rem, 1.35vw, 1.3rem); line-height: 1.45; color: #c9c0e6; } .lede strong { color: #fff; font-weight: 600; }
+  .hint { margin-top: clamp(1rem, 3vh, 2rem) !important; color: #ffc27a; font-weight: 600; }
+  .line { font-size: clamp(1.75rem, 3.6vw, 3.75rem); line-height: 1.02; text-shadow: 0 2px 30px rgb(8 5 26 / 0.7); } .line h2 { font-size: inherit; line-height: inherit; }
+  .left { left: clamp(1.25rem, 4vw, 4.5rem); bottom: 10vh; max-width: 8.5em; }
+  .right { right: clamp(1.25rem, 4vw, 4.5rem); bottom: 10vh; max-width: 8.5em; text-align: right; }
+  .low { left: 0; right: 0; bottom: 8vh; text-align: center; padding-inline: 1.25rem; } .low p { font: 500 clamp(1.0625rem, 1.35vw, 1.3rem)/1.45 var(--sans); letter-spacing: 0; color: #cfc6ee; margin-top: 0.75rem; }
+  .fact { left: 0; right: 0; top: 62%; text-align: center; padding-inline: 1.5rem; } .fact h2 { font-size: clamp(1.5rem, 2.9vw, 3rem); line-height: 1.05; } .fact p { margin: 0.75rem auto 0; max-width: 31rem; font-size: clamp(1.0625rem, 1.3vw, 1.25rem); line-height: 1.45; color: #cfc6ee; }
+  .end { right: 2.5vw; bottom: 12vh; width: min(32vw, 32rem); } .end h2 { font-size: clamp(2.5rem, 5vw, 5.25rem); line-height: 0.92; } .end p { margin-top: 1rem; font-size: clamp(1.0625rem, 1.4vw, 1.3rem); }
+  .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; } .links a { color: #fff; font-weight: 600; min-height: 2.75rem; display: inline-flex; align-items: center; text-underline-offset: 0.25em; } .links .main { background: #fff; color: #1a1033; padding: 0 1.4rem; border-radius: 0.5rem; text-decoration: none; }
+  .load { position: absolute; right: 1.5rem; bottom: 1.25rem; margin: 0; color: #c9c0e6; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* No WebGL: the same words, as a normal page. */
+  [data-flat] { height: auto; } [data-flat] .stage { position: static; height: auto; padding: 12vh 1.5rem; display: grid; gap: 4rem; } [data-flat] .cap { position: static; visibility: visible !important; opacity: 1 !important; translate: none !important; width: auto; text-align: left; max-width: 40rem; } [data-flat] .hint, [data-flat] .host, [data-flat] .veil { display: none; } [data-flat] .sr { position: static; clip-path: none; }
+  @media (max-aspect-ratio: 9/10) {
+    .open { right: 1.25rem; width: auto; } h1 { font-size: min(20vw, 13vh); } .left, .right { bottom: 3.5vh; } .left { right: 1.25rem; } .right { left: 1.25rem; max-width: none; text-align: left; } .line { font-size: clamp(1.75rem, 8vw, 3.5rem); }
+    .fact { top: 60%; } .end { left: 1.25rem; right: 1.25rem; bottom: 0; width: auto; padding-bottom: 5vh; } .end::before { content: ""; position: absolute; z-index: -1; inset: -7rem -1.25rem 0; background: linear-gradient(transparent, rgb(14 7 36 / 0.86) 45%); }
+  }
+</style>
