@@ -51,34 +51,27 @@ function makeHead(cell: number, layers: number) {
 }
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/** `lying`: chin on her paws, watching. `standing`: chin up, as if somebody said "walk". */
-export function makeEllie(pose: "lying" | "standing", phone: boolean, cell = 0.0055, shade = "#ffffff") {
-  const root = new Group(), up = pose === "standing", layers = phone ? 10 : 18;
-  const f: Sdf = up ? (x, y, z) => {
-    let d = cap(x, y, z, [-0.055, 0.128, 0], [0.085, 0.125, 0], 0.05, 0.045); d = smin(d, ell(x, y, z, [-0.075, 0.14, 0.012], [0.05, 0.062, 0.048]), 0.04); d = smin(d, cap(x, y, z, [-0.08, 0.16, 0.01], [-0.1, 0.2, 0.018], 0.042, 0.036), 0.03);
-    const s = Math.abs(z); d = smin(d, cap(x, y, s, [-0.075, 0.1, 0.028], [-0.078, 0.014, 0.03], 0.021, 0.014), 0.02); d = smin(d, ell(x, y, s, [-0.085, 0.01, 0.03], [0.022, 0.011, 0.016]), 0.01);
-    d = smin(d, cap(x, y, s, [0.092, 0.11, 0.026], [0.108, 0.014, 0.03], 0.03, 0.013), 0.02); return smin(d, ell(x, y, s, [0.1, 0.01, 0.03], [0.022, 0.011, 0.016]), 0.01);
-  } : (x, y, z) => {
+/** Chin on her paws, watching. */
+export function makeEllie(phone: boolean, cell = 0.0055) {
+  const root = new Group(), layers = phone ? 10 : 18;
+  const f: Sdf = (x, y, z) => {
     let d = ell(x, y, z, [0.03, 0.058, -0.008], [0.125, 0.06, 0.062]); d = smin(d, ell(x, y, z, [0.095, 0.05, 0.012], [0.056, 0.052, 0.06]), 0.03); d = smin(d, ell(x, y, z, [-0.085, 0.055, 0.0], [0.055, 0.056, 0.055]), 0.03);
     const s = Math.abs(x + 0.1); d = smin(d, cap(s, y, z, [0.034, 0.017, 0.02], [0.037, 0.0145, 0.098], 0.018, 0.0155), 0.012); return smin(d, cap(x, y, z, [0.09, 0.016, 0.05], [0.052, 0.014, 0.083], 0.018, 0.014), 0.012);
   };
   const coat: Coat = (p, c, d) => {
     // White front and socks, caramel saddle and rump.
-    const w = 0.012 * wob(p, 45), front = 1 - step(-0.045, -0.012, p.x + w), sock = up ? 1 - step(0.04, 0.066, p.y + w) : 1 - step(0.02, 0.034, p.y + w), belly = up ? 1 - step(0.078, 0.098, p.y + w + (p.x > 0.07 ? 0.05 : 0)) : 0;
-    c.copy(TAN).lerp(DEEP, 0.2 + 0.25 * wob(p, 60)).lerp(WHITE, Math.max(front, sock, belly)); d.set(0.9, -0.6, 0).addScalar(0.3 * wob(p, 130));
-    return mix(0.004, up ? 0.013 : 0.012, up ? step(0.02, 0.09, p.y) : step(0.02, 0.05, p.y)) * (up && p.x < -0.05 && p.y > 0.1 ? 1.35 : 1);
+    const w = 0.012 * wob(p, 45), front = 1 - step(-0.045, -0.012, p.x + w), sock = 1 - step(0.02, 0.034, p.y + w);
+    c.copy(TAN).lerp(DEEP, 0.2 + 0.25 * wob(p, 60)).lerp(WHITE, Math.max(front, sock)); d.set(0.9, -0.6, 0).addScalar(0.3 * wob(p, 130));
+    return mix(0.004, 0.012, step(0.02, 0.05, p.y));
   };
-  const body = furry(f, up ? [-0.17, -0.008, -0.09] : [-0.175, -0.008, -0.095], up ? [0.17, 0.26, 0.09] : [0.18, 0.14, 0.135], cell, coat, layers); root.add(body);
+  const body = furry(f, [-0.175, -0.008, -0.095], [0.18, 0.14, 0.135], cell, coat, layers); root.add(body);
 
-  const head = makeHead(cell * 0.72, layers), neck = new Group(); neck.add(head.root); if (up) neck.position.set(-0.112, 0.232, 0.035); else neck.position.set(-0.1, 0.069, 0.06); root.add(neck);
-  if (up) neck.rotation.set(-0.35, -0.35, 0);
+  const head = makeHead(cell * 0.72, layers), neck = new Group(); neck.add(head.root); neck.position.set(-0.1, 0.069, 0.06); root.add(neck);
 
   // The tail curls up over her back and falls in a plume.
-  const tail = new Group(); tail.position.set(up ? 0.118 : 0.13, up ? 0.15 : 0.075, up ? 0 : -0.012); root.add(tail);
+  const tail = new Group(); tail.position.set(0.13, 0.075, -0.012); root.add(tail);
   tail.add(furry((x, y, z) => { let d = cap(x, y, z, [0, 0, 0], [0.012, 0.045, 0], 0.012, 0.018); d = smin(d, ell(x, y, z, [-0.014, 0.062, 0], [0.034, 0.024, 0.022]), 0.02); return smin(d, cap(x, y, z, [-0.03, 0.06, 0.004], [-0.044, 0.03, 0.014], 0.021, 0.013), 0.02); },
     [-0.075, -0.02, -0.04], [0.045, 0.1, 0.045], cell, (p, c, d) => { c.copy(TAN).lerp(WHITE, step(0.02, -0.02, p.x + 0.012 * wob(p, 90)) * 0.92); d.set(p.x < -0.005 ? -0.7 : 0.35, p.y > 0.055 ? 0.15 : -0.9, p.z * 14).addScalar(0.35 * wob(p, 150)); return mix(0.01, 0.032, step(0.0, 0.05, p.y)); }, layers));
-
-  root.traverse((o) => { const m = (o as Mesh).material; if (m instanceof MeshStandardMaterial && m.vertexColors) m.color.set(shade); });
 
   return { root, tick(t: number) {
     // A burst of wagging every so often, a slow breath, a blink, a look around.

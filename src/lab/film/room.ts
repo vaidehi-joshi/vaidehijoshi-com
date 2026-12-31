@@ -73,7 +73,7 @@ export function makeRoom(phone: boolean) {
   const im = new InstancedMesh(new SphereGeometry(0.014, 10, 8), lit("#ffc27a", 2.4), bulbs.length); bulbs.forEach((b, i) => { o.position.copy(b); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); root.add(im);
 
   // On the sill
-  const ellie = makeEllie("lying", phone); ellie.root.position.set(0.55, SILL, 0.02); ellie.root.rotation.y = -0.12; root.add(ellie.root);
+  const ellie = makeEllie(phone); ellie.root.position.set(0.55, SILL, 0.02); ellie.root.rotation.y = -0.12; root.add(ellie.root);
   const pot = new Group(); add(pot, -0.56, SILL, 0.05); pot.add(new Mesh(new LatheGeometry([[0, 0], [0.045, 0], [0.06, 0.09], [0.066, 0.09], [0.066, 0.105], [0, 0.1]].map(([x, y]) => new Vector2(x, y)), 28), std("#e07a4a", 0.75)));
   const leaf = new ConeGeometry(0.016, 0.17, 5).translate(0, 0.085, 0).scale(1, 1, 0.35), leaves = new InstancedMesh(leaf, std("#5fae8c", 0.6), 22); for (let i = 0; i < 22; i++) { o.position.set(0, 0.1, 0); o.rotation.set(0, i * 2.4, 0); o.rotateX(0.15 + (i / 22) * 1.15); o.scale.setScalar(0.65 + rnd() * 0.5); o.updateMatrix(); leaves.setMatrixAt(i, o.matrix); } pot.add(leaves);
 

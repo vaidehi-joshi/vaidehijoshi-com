@@ -24,6 +24,13 @@ export const projects: Work[] = [
   { id: "chores", painting: "Still Life with Someone Else's Dishes", after: "Giorgio Morandi", org: "Chore Tracker", role: "Personal project", dates: "Nov 2023 – Feb 2024", medium: "Next.js, Supabase, SQL, Vercel", notes: ["An app for keeping track of who does which chores.", "Designed the interface and the SQL database behind it, and hosted it on Vercel."], source: "https://github.com/vaidehi-joshi/chore-tracker" },
   { id: "garage", painting: "Garage, 11 p.m.", after: "Edward Hopper", org: "Garage Door Automation", role: "Personal project", dates: "Aug 2023 – Dec 2023", medium: "ESP32, Raspberry Pi, Home Assistant", notes: ["Built the hardware and software to automate a Chamberlain garage door with open-source tools.", "Connected it to Home Assistant, which opens it up to more than 3,000 plugins."] },
 ];
+/** What the bits spell in the middle of the gallery: oldest first, ending on now. */
+export const highlights: { big: string; head: string; body: string }[] = [
+  { big: "$65M", head: "more revenue at Walmart", body: "I integrated an API that works out drug prices as they change." },
+  { big: "13", head: "microservices in Clothverse", body: "I designed an online shop as 13 separate services, with Kafka carrying the messages." },
+  { big: "93%", head: "shorter lead time at Intrax", body: "I built a self-service promo code system, so nobody has to wait for an engineer." },
+  { big: "AI", head: "doing investment research at Realfast", body: "I built the multi-agent system. Portfolio managers just ask it questions in Slack." },
+];
 export const works = [...jobs, ...projects];
 export const artist = {
   study: [["San Jose State University", "Master of Science, Computer Science", "2022 – 2024"], ["Cummins College of Engineering, India", "Bachelor of Technology, Computer Engineering", "2016 – 2020"]],

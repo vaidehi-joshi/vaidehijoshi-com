@@ -4,16 +4,16 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { highlights } from "../../data/works";
 import { angleOf, EYE, H as ROOF, makeGallery, R, slotOf, slots } from "./gallery";
 import { disc, makeGirl } from "./girl";
 import { dust, glowTexture, makeRoom } from "./room";
 import { coffeeMaterial, dissolve, dome, steamMaterial, uSky } from "./sky";
-import { DIVE, LAND, LENGTH, MELT, RISE, STEP, WAKE, WALK } from "./timing";
+import { ARTIST, DIVE, HOP, LAND, LAST, LENGTH, MELT, RISE, SHOW, WAKE } from "./timing";
 import { makeWhirl } from "./whirl";
 
-export const timeOf = (work: number) => WALK + slotOf(work) * STEP;
 /** With reduced motion the film becomes a handful of stills. */
-const STILLS = [0, 2.05, 3.35, ...slots.map((_, i) => WALK + i * STEP), LENGTH];
+const STILLS = [0, 2.05, 3.35, ...highlights.map((_, i) => SHOW + i * HOP), ARTIST, LENGTH];
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x)), ramp = (x: number, a: number, b: number) => { const t = clamp((x - a) / (b - a)); return t * t * t * (t * (t * 6 - 15) + 10); }, /** Like ramp, with a calmer middle. */ soft = (x: number, a: number, b: number) => { const t = clamp((x - a) / (b - a)); return mix(t, t * t * (3 - 2 * t), 0.85); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Smooth curve through [time, ...values]. */
@@ -27,8 +27,8 @@ function curve(keys: number[][]) {
   };
 }
 
-export interface Film { seek(t: number): void; /** The next long seek is a jump: fade across it instead of playing the film. */ leap(): void; /** Walk up to a painting, or step back with null. */ focus(work: number | null, uv?: Vector2): void; /** Which painting is under this point? */ pick(x: number, y: number): { work: number; uv: Vector2 } | null; hover(work: number): void; destroy(): void }
-export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Record<string, string>; onFrame(t: number, slot: number, /** 0..1 while jumping far, to cover the jump. */ cut: number): void }): Film {
+export interface Film { seek(t: number): void; /** The next long seek is a jump: fade across it instead of playing the film. */ leap(): void; /** Walk up to a painting, or step back with null. */ focus(work: number | null, uv?: Vector2): void; /** Which painting is under this point? */ pick(x: number, y: number): { work: number; uv: Vector2 } | null; hover(work: number): void; /** Stroll past the paintings at an even pace; false goes back to the film. */ walk(on: boolean): void; pause(on: boolean): void; /** Move along the wall by this many paintings. */ nudge(by: number): void; destroy(): void }
+export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Record<string, string>; onFrame(t: number, /** The stop in view, or -1. */ slot: number, /** 0..1 while jumping far, to cover the jump. */ cut: number): void; /** The walk reached the last picture. */ onArrive(): void }): Film {
   const phone = innerWidth < 760, renderer = new WebGLRenderer({ antialias: phone, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
   renderer.domElement.setAttribute("aria-hidden", "true"); host.append(renderer.domElement);
@@ -56,12 +56,11 @@ export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Re
   const composer = phone ? null : new EffectComposer(renderer, new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: devicePixelRatio > 1.3 ? 2 : 4 })), pass = new RenderPass(world, cam), bloom = new UnrealBloomPass(new Vector2(4, 4), 0.42, 0.5, 0.95);
   composer?.addPass(pass); composer?.addPass(bloom); composer?.addPass(new OutputPass());
 
-  let W = 1, H = 1, want = 0, now = 0, clock = 0, mx = 0, my = 0, px = 0, py = 0, raf = 0, last = 0, vel = 0, cut = 0, step = 0, near = 0, goal = 0, target = 0, aim = 0, over = -1, slot = 0, high = EYE + 0.12, hop = 0;
+  let W = 1, H = 1, want = 0, now = 0, clock = 0, mx = 0, my = 0, px = 0, py = 0, raf = 0, last = 0, vel = 0, cut = 0, step = 0, near = 0, goal = 0, target = 0, aim = 0, over = -1, slot = 0, high = EYE + 0.12, hop = 0, walking = false, paused = false, tour = 0, spot = 0, tread = 0, along = 0;
   const pos = new Vector3(), look = new Vector3(), up = new Vector3(), side = new Vector3(), a = new Vector3(), b = new Vector3(), eye = new Vector3(), out = new Vector3(), night = { front: new Color("#a79cff"), fill: new Color("#8d7cff"), puff: new Color("#5a45a8") }, day = { front: new Color("#ffa25e"), fill: new Color("#ffb7a0"), puff: new Color("#ffb08e") };
   /** Point in the gallery at angle g, distance r from the middle. */
   const at = (v: Vector3, g: number, r: number, y: number) => v.set(Math.sin(g) * r, y, -Math.cos(g) * r);
-  /** Slot position while walking: lingers in front of each picture. */
-  const stroll = (t: number) => { const x = Math.min(slots.length - 1, Math.max(0, (t - WALK) / STEP)), i = Math.floor(x), f = x - i; return i + mix(f, ramp(f, 0, 1), 0.62); };
+  const END = slots.length - 1, HOME = angleOf(END);
   type Shot = "room" | "whirl" | "hall" | "wake";
   /** Sets up one scene and points a camera at it. */
   const shoot = (shot: Shot, t: number, cam: PerspectiveCamera): Scene => {
@@ -84,11 +83,17 @@ export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Re
     } else if (shot === "whirl") {
       const m = (t - DIVE) * (1.5 / (LAND - DIVE)), v = down(m), g = m * 0.8; pos.set(v[0], v[1], v[2]); look.set(v[3], v[4], v[5]); up.set(Math.sin(g), 0, -Math.cos(g)); scene = whirl; fov = tall ? 62 : 54; sway = 0.4 * ramp(m, 0, 0.4) * (1 - ramp(m, 0.6, 1.3)); cam.near = 0.05;
     } else {
-      scene = gallery.scene; cam.near = 0.05; const s = stroll(t), f = Math.sin((s - Math.floor(s)) * Math.PI), g = angleOf(s), lean = mix(0.13, 0.36, f * f); slot = Math.round(s);
-      fov = tall ? 60 : mix(46, 50, f * f); at(pos, g - lean, tall ? 3.6 : 4.9, 1.72); at(look, g + (tall ? 0 : 0.055), R, tall ? 1.6 : 1.56); sway = 0.22;
-      // Drop in through the ceiling; leave the same way.
-      const fall = 1 - soft(t, LAND - MELT, WALK - 0.05), rise = ramp(t, RISE, WAKE); if (fall > 0) { a.set(0.6, ROOF + 1.7, 3.4); pos.lerp(a, fall); a.set(0, 0.9, 0); look.lerp(a, ramp(fall, 0.1, 0.85)); at(a, g, 1, 0); up.lerp(a, ramp(fall, 0.25, 0.95)).normalize(); fov = mix(fov, 62, fall); }
-      if (rise > 0) { a.set(0, ROOF + 2.0, 0); pos.lerp(a, ramp(rise, 0.1, 1)); a.set(0, ROOF + 6, 0); look.lerp(a, ramp(rise, 0, 0.6)); at(a, g, -1, 0); up.lerp(a, ramp(rise, 0.05, 0.65)).normalize(); fov = mix(fov, 60, rise); }
+      scene = gallery.scene; cam.near = 0.05; sway = 0.22;
+      // In front of the numbers, then through them to the portrait on the far wall.
+      const over = ramp(t, LAST + 0.6, ARTIST), swing = HOME + Math.PI + mix(0.3, -0.22, clamp((t - SHOW + 0.6) / (LAST - SHOW + 1))), stand = (g: number, lean: number) => { at(a, g - lean, tall ? 3.6 : 4.9, 1.72); at(b, g + (tall ? 0 : 0.055), R, tall ? 1.6 : 1.56); };
+      at(pos, swing, 7, 2.0); look.set(0, tall ? 2.0 : 2.12, 0); fov = tall ? 60 : 50; stand(HOME, 0.13); pos.lerp(a, over); look.lerp(b, ramp(over, 0, 0.8)); fov = mix(fov, tall ? 60 : 46, over);
+      const fall = 1 - soft(t, LAND - MELT, SHOW - 0.1), rise = ramp(t, RISE, WAKE); if (fall > 0) { at(a, HOME + Math.PI, 3.4, ROOF + 1.7); pos.lerp(a, fall); a.set(0, 0.9, 0); look.lerp(a, ramp(fall, 0.1, 0.85)); at(a, HOME, 1, 0); up.lerp(a, ramp(fall, 0.25, 0.95)).normalize(); fov = mix(fov, 62, fall); }
+      if (rise > 0) { a.set(0, ROOF + 2.0, 0); pos.lerp(a, ramp(rise, 0.1, 1)); a.set(0, ROOF + 6, 0); look.lerp(a, ramp(rise, 0, 0.6)); at(a, HOME, -1, 0); up.lerp(a, ramp(rise, 0.05, 0.65)).normalize(); fov = mix(fov, 60, rise); }
+      // The side trip: one even glide along the wall, no stops.
+      const e = along * along * along * (along * (along * 6 - 15) + 10); if (e > 0) { stand(angleOf(tour), 0.2); pos.lerp(a, e); look.lerp(b, e); a.set(0, 1, 0); up.lerp(a, e).normalize(); fov = mix(fov, tall ? 60 : 50, e); }
+      slot = along > 0.6 ? Math.round(tour) : t > ARTIST - 0.35 && t < RISE + 0.15 ? END : -1;
+      let stage = ramp(t, LAND - 0.2, SHOW - 0.15) + ramp(t, LAST + 0.45, ARTIST - 0.3); for (let i = 1; i < highlights.length; i++) stage += ramp(t, SHOW + (i - 1) * HOP + 0.35, SHOW + i * HOP - 0.2);
+      gallery.spell(stage, ramp(t, LAND + 0.2, SHOW - 0.3) * (1 - ramp(t, LAST + 0.5, ARTIST - 0.4)) * (1 - e) * (1 - near));
       const n = near * near * (3 - 2 * near); if (n > 0.0005) {
         const p = gallery.pics[target], ff = 38, half = Math.tan((ff * Math.PI) / 360), d = tall ? Math.max(p.h / (2 * half * 0.4), p.w / (2 * half * (W / H) * 0.82)) : Math.max(p.h / (2 * half * 0.74), p.w / (2 * half * (W / H) * 0.47));
         high += (p.y - high) * Math.min(1, step * 4.5 || 1); at(a, aim, R - Math.min(d, 11), high); at(b, aim, R, high); pos.lerp(a, n); look.lerp(b, n); fov = mix(fov, ff, n); if (tall) oy = 0.27 * n; else ox = -0.205 * n; sway = mix(sway, 0.1, n);
@@ -100,7 +105,7 @@ export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Re
   };
   const GLOW: Record<Shot, number> = { room: 0.26, whirl: 0.18, hall: 0.3, wake: 0.22 };
   const draw = () => {
-    const t = now; uSky.uT.value = clock; if (t > 0.3 && warm) gallery.load((p) => queue.push(p), opt.still ? draw : undefined);
+    const t = now; slot = -1; uSky.uT.value = clock; if (t > 0.3 && warm) gallery.load((p) => queue.push(p), opt.still ? draw : undefined);
     const shot: Shot = t < DIVE ? "room" : t < LAND ? "whirl" : t < WAKE ? "hall" : "wake";
     // While one scene hands over to the next, the next one is already being filmed.
     const after: Shot | null = shot === "room" && t > ZOOM ? "whirl" : shot === "whirl" && t > LAND - MELT ? "hall" : shot === "hall" && t > WAKE - MELT ? "wake" : null;
@@ -119,19 +124,28 @@ export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Re
   let slow = 0, seen = 0; const watch = (ms: number) => { if (ms > 100) return; seen++; if (ms > 21) slow++; if (seen < 45) return; const r = renderer.getPixelRatio(); if (slow > 14 && r > 0.8) { renderer.setPixelRatio(Math.max(0.8, r * 0.84)); fit(); } seen = slow = 0; };
   const move = (e: PointerEvent) => { mx = (e.clientX / innerWidth) * 2 - 1; my = 1 - (e.clientY / innerHeight) * 2; };
   // The film has weight: it eases into motion and out of it, so wheel notches blur into one move.
-  // It also has a top speed, lower on the way in and out of the gallery, so a hard flick can't skip the good part.
-  const SMOOTH = 0.45, pace = () => { const journey = (now > 2.2 && now < WALK - 0.4) || now > RISE; return (journey ? 0.95 : 1.9) * (1 + 0.45 * Math.max(0, Math.abs(want - now) - 3)); };
+  // It also has a top speed, lower once we're through the window, so a hard flick can't skip the good part.
+  const SMOOTH = 0.45, pace = () => (now > 2.2 ? 0.95 : 1.6) * (1 + 0.45 * Math.max(0, Math.abs(want - now) - 3));
   const glide = (dt: number) => { const w = 2 / SMOOTH, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), far = pace() * SMOOTH, d = Math.min(far, Math.max(-far, now - want)), aim = now - d, m = (vel + w * d) * dt; vel = (vel - w * m) * e; now = aim + (d + m) * e; if (Math.abs(want - now) < 0.0004 && Math.abs(vel) < 0.002) { now = want; vel = 0; } };
-  const loop = (n: number) => { raf = requestAnimationFrame(loop); const dt = (step = Math.min(0.05, (n - last) / 1000 || 0)); near = Math.min(1, Math.max(0, near + (goal ? dt : -dt) / 1.05)); aim += (gallery.pics[target].a - aim) * (1 - Math.exp(-dt * 4.5)); if (last) watch(n - last); last = n; clock += dt; hop = Math.max(0, hop - dt); const gap = Math.abs(want - now), far = gap > 12 || (gap > 3.5 && (hop > 0 || cut > 0)); cut = Math.min(1, Math.max(0, cut + (far ? dt : -dt) / 0.3)); if (far && cut === 1) { now = want; vel = 0; } else if (!far) glide(dt); { const p = queue.shift(); if (p) renderer.initTexture(p); } px += (mx - px) * dt * 3; py += (my - py) * dt * 3; draw(); };
+  /** The walk: a steady pace you can push along, hold back or stop. */
+  const STRIDE = 0.34, stride = (dt: number) => {
+    const inside = now > LAND && now < RISE + 0.3 && cut < 1; along = Math.min(1, Math.max(0, along + (walking && inside ? dt : -dt) / 2.2)); if (!along) return;
+    const go = walking && !paused && !goal && along > 0.55 ? STRIDE : 0; tread += (go - tread) * (1 - Math.exp(-dt * 1.8)); spot = Math.min(END, Math.max(0, spot + tread * dt)); tour += (spot - tour) * (1 - Math.exp(-dt * 5));
+    if (walking && along === 1 && !goal && !paused && spot === END && END - tour < 0.004) { walking = false; opt.onArrive(); }
+  };
+  const loop = (n: number) => { raf = requestAnimationFrame(loop); const dt = (step = Math.min(0.05, (n - last) / 1000 || 0)); near = Math.min(1, Math.max(0, near + (goal ? dt : -dt) / 1.05)); aim += (gallery.pics[target].a - aim) * (1 - Math.exp(-dt * 4.5)); if (last) watch(n - last); last = n; clock += dt; hop = Math.max(0, hop - dt); const gap = Math.abs(want - now), far = gap > 12 || (gap > 3.5 && (hop > 0 || cut > 0)); cut = Math.min(1, Math.max(0, cut + (far ? dt : -dt) / 0.3)); if (far && cut === 1) { now = want; vel = 0; if (walking) along = 1; } else if (along === 1) { now = want; vel = 0; } else if (!far) glide(dt); stride(dt); { const p = queue.shift(); if (p) renderer.initTexture(p); } px += (mx - px) * dt * 3; py += (my - py) * dt * 3; draw(); };
   const ro = new ResizeObserver(fit); ro.observe(host); fit();
   if (!opt.still) { addEventListener("pointermove", move, { passive: true }); raf = requestAnimationFrame(loop); void heat(); } else warm = true;
   const ray = new Raycaster();
   return {
     seek(t) { want = t; if (opt.still) { const s = STILLS.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)); if (s !== now || !clock) { now = s; clock = 2; draw(); } } },
     leap() { hop = 0.7; },
-    focus(work, uv) { if (work === null) goal = 0; else { if (near < 0.05) { aim = gallery.pics[work].a; high = gallery.pics[work].y; } target = work; goal = 1; const u = gallery.pics[work].u; u.uHit.value.copy(uv ?? new Vector2(0.5, 0.5)); u.uAge.value = opt.still ? 9 : 0; } if (opt.still) { near = goal; aim = gallery.pics[target].a; high = gallery.pics[target].y; draw(); } },
-    pick(x, y) { if (now < WALK - 0.3 || now > RISE + 0.2) return null; const q = renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new Vector2(((x - q.left) / q.width) * 2 - 1, 1 - ((y - q.top) / q.height) * 2), cam); const hit = ray.intersectObjects(gallery.pics.map((p) => p.mesh))[0]; return hit ? { work: hit.object.userData.work, uv: hit.uv!.clone() } : null; },
+    focus(work, uv) { if (work === null) goal = 0; else { if (near < 0.05) { aim = gallery.pics[work].a; high = gallery.pics[work].y; } target = work; goal = 1; if (walking) spot = slotOf(work); const u = gallery.pics[work].u; u.uHit.value.copy(uv ?? new Vector2(0.5, 0.5)); u.uAge.value = opt.still ? 9 : 0; } if (opt.still) { near = goal; aim = gallery.pics[target].a; high = gallery.pics[target].y; draw(); } },
+    pick(x, y) { if (now < SHOW - 0.4 || now > RISE + 0.2) return null; const q = renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new Vector2(((x - q.left) / q.width) * 2 - 1, 1 - ((y - q.top) / q.height) * 2), cam); const hit = ray.intersectObjects(gallery.pics.map((p) => p.mesh))[0]; return hit ? { work: hit.object.userData.work, uv: hit.uv!.clone() } : null; },
     hover(work) { over = work; },
+    walk(on) { if (on && !walking) { spot = tour = tread = 0; } walking = on; paused = false; },
+    pause(on) { paused = on; },
+    nudge(by) { spot = Math.min(END, Math.max(0, spot + by)); },
     destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("pointermove", move); composer?.dispose(); next.dispose(); renderer.dispose(); renderer.domElement.remove(); },
   };
 }

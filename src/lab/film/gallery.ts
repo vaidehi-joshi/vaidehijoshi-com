@@ -1,6 +1,6 @@
 import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RingGeometry, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector2, type Texture } from "three";
-import { artist, jobs, projects, works, type Work } from "../../data/works";
-import { makeEllie } from "./ellie";
+import { artist, highlights, jobs, projects, works, type Work } from "../../data/works";
+import { makeNumbers } from "./numbers";
 import { seeded } from "./sdf";
 import { coffeeMaterial, NOISE, uSky } from "./sky";
 
@@ -53,7 +53,7 @@ export function makeGallery(urls: Record<string, string>, phone: boolean) {
       hang(card, a + (w / 2 + 0.2 + pw / 2) / R, 1.42, 0.05);
     } else {
       const t = new Mesh(bent(phone ? 2.9 : 3.35, phone ? 2.175 : 2.5125), new MeshBasicMaterial({ transparent: true, depthWrite: false, map: board(900, 675, 1.6, (x) => {
-        if (s.kind === "hello") { let y = write(x, "Seven years, eleven paintings", big(92), INK, 20, 60, 860, 88); y = write(x, "Everything I have worked on so far, newest first.", small(37), INK, 24, y + 26, 720, 48); write(x, "Scroll to walk the room. Click a painting to step closer.", small(32), "#ffc27a", 24, y + 22, 720, 42); }
+        if (s.kind === "hello") { let y = write(x, "Seven years, eleven paintings", big(92), INK, 20, 60, 860, 88); y = write(x, "Everything I have worked on so far, newest first.", small(37), INK, 24, y + 26, 720, 48); write(x, "Click any painting to step closer.", small(32), "#ffc27a", 24, y + 22, 720, 42); }
         if (s.kind === "projects") { const y = write(x, "After hours", big(104), INK, 20, 170, 860, 98); write(x, "Things I built because nobody stopped me.", small(37), INK, 24, y + 20, 620, 48); }
         if (s.kind === "artist") { let y = write(x, "About the artist", big(70), INK, 20, 10, 860, 72) + 12; for (const [a, b, c] of artist.study) { y = write(x, a, small(29, 700), INK, 24, y, 840, 36); y = write(x, `${b}, ${c}`, small(26), SOFT, 24, y, 840, 34) + 8; } y = write(x, "Skills", small(29, 700), INK, 24, y + 8, 840, 36); y = write(x, artist.skills, small(26), SOFT, 24, y, 830, 33) + 8; y = write(x, "Awards", small(29, 700), INK, 24, y + 8, 840, 36); for (const w of artist.awards) y = write(x, w, small(26), SOFT, 24, y, 840, 33); }
       }) })); const me = s.kind === "artist"; hang(t, a + (me && !phone ? 0.1 : 0), EYE - (me && phone ? 0.5 : 0.12), 0.04); if (me) frame("artist", ME, phone ? a : a - 0.165, phone ? 3.72 : EYE - 0.12, phone ? 1.6 : 1.95, false);
@@ -72,19 +72,21 @@ export function makeGallery(urls: Record<string, string>, phone: boolean) {
   const sm = coffeeMaterial(5.05, 2.8); sm.side = DoubleSide; const surface = new Mesh(new CircleGeometry(5.05, 96).rotateX(Math.PI / 2), sm); surface.position.y = H + 2.4; scene.add(surface);
   const shaft = new Mesh(new CylinderGeometry(4.2, 5.4, H + 2.2, 64, 1, true), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: {}, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`, fragmentShader: `varying vec2 vU; void main(){ gl_FragColor=vec4(vec3(1.,.55,.28)*.022*pow(max(0.,vU.y),1.5),1.); }` })); shaft.position.y = (H + 2.2) / 2; scene.add(shaft);
 
-  // The permanent collection
-  const plinth = new Mesh(new CylinderGeometry(1.9, 2.0, 0.5, 80), new MeshStandardMaterial({ color: "#4a2b2a", roughness: 0.4 })); plinth.position.y = 0.25; scene.add(plinth);
-  const ellie = makeEllie("standing", phone, 0.0055, "#8f8780"); ellie.root.scale.setScalar(phone ? 5.6 : 8.6); ellie.root.position.set(phone ? 0.1 : 0.3, 0.5, 0); scene.add(ellie.root);
+  // The centrepiece, and a shade that lowers the lights on the walls behind it.
+  const numbers = makeNumbers(highlights.map((h) => h.big), phone); numbers.root.rotation.y = -angleOf(slots.length - 1); scene.add(numbers.root);
+  const shade = new Mesh(new CylinderGeometry(R - 0.45, R - 0.45, H * 2, 64, 1, true), new MeshBasicMaterial({ color: "#0b0509", transparent: true, opacity: 0, side: BackSide, depthWrite: false })); shade.renderOrder = 0.5; scene.add(shade);
   const drops = new InstancedMesh(new SphereGeometry(1, 16, 12), new MeshPhysicalMaterial({ roughness: 0.1, clearcoat: 1 }), 46), o = new Object3D(), col = new Color(), dp = [...Array(46)].map((_, i) => { drops.setColorAt(i, col.set(rnd() < 0.25 ? "#f3ddb8" : "#5a2810")); const a = rnd() * 6.28, r = 1.2 + rnd() * 3; return [Math.cos(a) * r, 2.6 + rnd() * 4.6, Math.sin(a) * r, 0.03 + rnd() ** 3 * 0.17, rnd() * 6]; }); scene.add(drops);
   const sky = new HemisphereLight("#ffc99a", "#3a1a2a", 1.1), key = new DirectionalLight("#ffd2a0", 1.8); key.position.set(1, 6, 1); scene.add(sky, key);
 
   let asked = false;
   return { scene, pics,
+    /** Which highlight the bits spell, and how far the lights are down. */
+    spell(stage: number, dim: number) { numbers.set(stage); shade.material.opacity = dim * 0.9; shade.visible = dim > 0.005; },
     /** Textures are only fetched once someone starts scrolling towards the room. */
     load(ready: (t: Texture) => void, done?: () => void) { if (asked) return; asked = true; pics.forEach((p, i) => loader.load(urls[works[i]?.id ?? "artist"], (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; ready(t); p.u.map.value = t; p.u.uShow.value = done ? 1 : 0.001; done?.(); })); },
     tick(t: number, dt: number, focus: number, hover: number) {
       pics.forEach((p, i) => { p.live += ((i === focus ? 1 : i === hover ? 0.45 : 0) - p.live) * Math.min(1, dt * 4); p.u.uLive.value = p.live; p.u.uAge.value += dt; if (p.u.uShow.value > 0) p.u.uShow.value = Math.min(1, p.u.uShow.value + dt * 1.5); });
-      dp.forEach(([x, y, z, s, w], i) => { o.position.set(x, y + Math.sin(t * 0.4 + w) * 0.12, z); o.scale.setScalar(s * (phone ? 1.1 : 1)); o.updateMatrix(); drops.setMatrixAt(i, o.matrix); }); drops.instanceMatrix.needsUpdate = true; ellie.tick(t);
+      dp.forEach(([x, y, z, s, w], i) => { o.position.set(x, y + Math.sin(t * 0.4 + w) * 0.12, z); o.scale.setScalar(s * (phone ? 1.1 : 1)); o.updateMatrix(); drops.setMatrixAt(i, o.matrix); }); drops.instanceMatrix.needsUpdate = true;
     } };
 }
 const SIZES: Record<string, number> = { realfast: 1360 / 1040, neoscale: 1, intrax: 0.8, "neoscale-intern": 1, walmart: 1.48, optimum: 1.36, "walmart-intern": 1040 / 1240, shorts: 820 / 1400, clothverse: 1360 / 1040, chores: 1, garage: 1420 / 980, artist: 0.8 };
