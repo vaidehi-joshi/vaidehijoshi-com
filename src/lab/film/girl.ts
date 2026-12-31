@@ -3,10 +3,8 @@ import { cap, ell, paint, sculpt, seeded, shatter, smax, smin, type Sdf, type V3
 
 const SKIN = "#c98a63", HAIR = "#1d1219", HOODIE = "#9d8cf0", GOLD = "#ffc46b";
 /** Everything the timeline controls. All 0..1 unless noted. */
-export interface Pose { sip: number; shut: number; crack: number; gold: number; t: number; turn: number }
+export interface Pose { sip: number; shut: number; down: number; wow: number; crack: number; gold: number; t: number; turn: number }
 
-/** Where the head opens, in head space: up and behind her left temple. */
-export const OPEN = new Vector3(0.3, 0.88, -0.38).normalize();
 export const HEAD: V3 = [0, 1.36, -0.75];
 
 const headSdf: Sdf = (x, y, z) => {
@@ -74,18 +72,18 @@ function stroke(pts: [number, number][], r: number, lift: number, mat: Material,
 
 export function makeMug() {
   const g = new Group(), clay = new MeshPhysicalMaterial({ color: "#f3ead9", roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.25 });
-  const prof = [[0.0, -0.046], [0.034, -0.046], [0.041, -0.04], [0.044, 0.0], [0.045, 0.044], [0.0435, 0.0465], [0.0415, 0.044], [0.0405, 0.0], [0.037, -0.036], [0, -0.038]].map(([x, y]) => new Vector2(x, y));
-  const cup = new Mesh(new LatheGeometry(prof, 48), clay); cup.castShadow = true; clay.side = DoubleSide; g.add(cup);
+  const prof = [[0.0, -0.046], [0.034, -0.046], [0.041, -0.04], [0.044, 0.0], [0.045, 0.044], [0.0435, 0.0465], [0.0415, 0.044], [0.0405, 0.0], [0.037, -0.036], [0, -0.038]].map(([x, y]) => new Vector2(x, y)).flatMap((p, i, all) => { const q = all[i + 1]; if (!q) return [p]; const n = Math.ceil(p.distanceTo(q) / 0.0036); return [...Array(n)].map((_, k) => p.clone().lerp(q, k / n)); });
+  const cup = new Mesh<BufferGeometry, MeshPhysicalMaterial>(new LatheGeometry(prof, 72), clay); cup.castShadow = true; clay.side = DoubleSide; g.add(cup);
   const h = new Mesh(new TorusGeometry(0.023, 0.0058, 12, 32), clay); h.rotation.y = Math.PI / 2; h.position.set(0, 0, 0.056); h.scale.y = 1.15; g.add(h);
-  return g;
+  return { root: g, cup };
 }
 
 /** Shard behaviour, added to a standard material. */
-export function crackable(m: MeshStandardMaterial, u: { uCrack: { value: number }; uGold: { value: number }; uT: { value: number }; uC: { value: Vector3 } }) {
+export function crackable(m: MeshStandardMaterial, u: { uCrack: { value: number }; uGold: { value: number }; uT: { value: number }; uC: { value: Vector3 }; uAmp: { value: number } }) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
-      attribute vec4 aCell; attribute float aIn; varying float vIn; varying float vK; uniform float uCrack, uT, uGold; uniform vec3 uC;
+      attribute vec4 aCell; attribute float aIn; varying float vIn; varying float vK; uniform float uCrack, uT, uGold, uAmp; uniform vec3 uC;
       vec3 h3(vec3 p){ return fract(sin(vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6))))*43758.5453)*2.-1.; }
       vec3 turn(vec3 v, vec3 k, float a){ return v*cos(a)+cross(k,v)*sin(a)+k*dot(k,v)*(1.-cos(a)); }`)
       .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>
@@ -95,12 +93,12 @@ export function crackable(m: MeshStandardMaterial, u: { uCrack: { value: number 
       objectNormal = turn(objectNormal, ax, an);`)
       .replace("#include <begin_vertex>", `vec3 transformed = position;
       if (aCell.w >= 0.) { vec3 o = normalize(aCell.xyz - uC*.35); vec3 side = normalize(o - normalize(uC)*dot(o,normalize(uC)) + rr*.25);
-        transformed = aCell.xyz + turn(position - aCell.xyz, ax, an)*(1.-.12*k-.045*uGold)
-          + o*(k*.10 + k*k*(.10+.12*abs(rr.z))) + side*k*k*(.12+.12*abs(rr.y)) + vec3(sin(uT*.7+rr.x*6.),cos(uT*.6+rr.y*6.),sin(uT*.5+rr.z*6.))*.007*k; }`);
+        transformed = aCell.xyz + turn(position - aCell.xyz, ax, an)*(1.-.12*k-.13*uGold)
+          + uAmp*(o*(k*.10 + k*k*(.10+.12*abs(rr.z))) + side*k*k*(.12+.12*abs(rr.y)) + vec3(sin(uT*.7+rr.x*6.),cos(uT*.6+rr.y*6.),sin(uT*.5+rr.z*6.))*.007*k); }`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vIn; varying float vK; uniform float uGold, uCrack;")
       .replace("#include <color_fragment>", "float inside = gl_FrontFacing ? vIn : 1.; diffuseColor.rgb *= 1. - .85*inside;")
       .replace("#include <emissivemap_fragment>", `
-      totalEmissiveRadiance += inside * (gl_FrontFacing ? 1. : mix(.22,.8,uGold)) * mix(vec3(.17,.035,.85)*(1.7-1.45*vK), vec3(1.7,.8,.22), uGold) * step(.0005, uCrack + uGold);`);
+      totalEmissiveRadiance += inside * (gl_FrontFacing ? 1. : .5) * mix(vec3(1.5,.52,.12)*(1.5-1.1*vK), vec3(2.2,.95,.18), uGold) * step(.0005, uCrack + uGold);`);
   };
 }
 
@@ -113,16 +111,13 @@ export function makeGirl() {
 
   // Head
   const head = new Group(); root.add(head);
-  const open = OPEN.clone().multiplyScalar(0.17), hg = sculpt(headSdf, [-0.18, -0.3, -0.19], [0.18, 0.2, 0.19], 0.0062);
+  const hg = sculpt(headSdf, [-0.18, -0.3, -0.19], [0.18, 0.2, 0.19], 0.0062);
   const tone = new Color(SKIN), blush = new Color("#dd6a58");
   paint(hg, (p, c) => { const b = Math.exp(-(((Math.abs(p.x) - 0.078) / 0.028) ** 2 + ((p.y + 0.05) / 0.02) ** 2)) * (p.z > 0 ? 0.5 : 0), n = Math.exp(-((p.x / 0.016) ** 2 + ((p.y + 0.034) / 0.014) ** 2)) * (p.z > 0.12 ? 0.22 : 0); c.copy(tone).lerp(blush, b + n); });
-  // The scalp under the opening is hidden by hair: remove it so the hole goes all the way in.
-  { const P = hg.getAttribute("position"), I = hg.index!, keep: number[] = [], v = new Vector3(); for (let i = 0; i < I.count; i += 3) { v.fromBufferAttribute(P, I.getX(i)); if (v.distanceTo(open) > 0.15 && !(v.y > 0.05 && v.z < 0.02)) keep.push(I.getX(i), I.getX(i + 1), I.getX(i + 2)); } hg.setIndex(keep); }
   const face = new Mesh(hg, skin); face.castShadow = face.receiveShadow = true; head.add(face);
 
-  const uni = { uCrack: { value: 0 }, uGold: { value: 0 }, uT: { value: 0 }, uC: { value: open } };
-  const hairMat = new MeshPhysicalMaterial({ color: HAIR, roughness: 0.4, sheen: 0.6, sheenColor: new Color("#7a5cff"), sheenRoughness: 0.4, side: DoubleSide }); crackable(hairMat, uni);
-  const hair = new Mesh(shatter(sculpt(hairSdf, [-0.22, -0.52, -0.25], [0.22, 0.23, 0.2], 0.0068), open, 0.135, 64, 0.011, rnd), hairMat); hair.receiveShadow = true; hair.frustumCulled = false; head.add(hair);
+  const hairMat = new MeshPhysicalMaterial({ color: HAIR, roughness: 0.4, sheen: 0.6, sheenColor: new Color("#7a5cff"), sheenRoughness: 0.4 });
+  const hair = new Mesh(sculpt(hairSdf, [-0.22, -0.52, -0.25], [0.22, 0.23, 0.2], 0.0068), hairMat); hair.receiveShadow = true; head.add(hair);
 
   // Face details
   const eyes: Group[] = [], lashes: Group[] = [];
@@ -140,14 +135,17 @@ export function makeGirl() {
     head.add(stroke([[x - s * 0.021, y + 0.041], [x - s * 0.004, y + 0.0475], [x + s * 0.013, y + 0.0465], [x + s * 0.028, y + 0.037]], 0.0042, 0.0005, brow));
     const hoop = new Mesh(new TorusGeometry(0.025, 0.0019, 10, 40), gold); hoop.position.set(s * 0.147, -0.079, 0.018); hoop.rotation.y = s * 0.75; head.add(hoop);
   }
-  const mouth = stroke([[-0.021, -0.071], [-0.011, -0.0775], [0, -0.079], [0.011, -0.0775], [0.021, -0.071]], 0.0031, 0.0006, lip); head.add(mouth);
+  const mouth = stroke([[-0.021, -0.071], [-0.011, -0.0775], [0, -0.079], [0.011, -0.0775], [0.021, -0.071]], 0.0031, 0.0006, lip); { mouth.geometry.computeBoundingBox(); const c = mouth.geometry.boundingBox!.getCenter(new Vector3()); mouth.geometry.translate(-c.x, -c.y, -c.z); mouth.position.copy(c); } head.add(mouth);
+  const oh = new Mesh(new SphereGeometry(1, 24, 16), new MeshStandardMaterial({ color: "#5e1622", roughness: 0.5 })); oh.position.set(0, -0.078, drop(headSdf, 0, -0.078)); oh.rotation.x = 0.2; head.add(oh);
 
   // Body
   const body = new Mesh(sculpt(bodySdf, [-0.24, -0.5, -0.2], [0.24, 0.07, 0.17], 0.009), cloth); body.castShadow = body.receiveShadow = true; body.position.y = -0.262; root.add(body);
   for (const s of [-1, 1]) { const c = new CatmullRomCurve3([[0.04, -0.302, 0.095], [0.045, -0.345, 0.128], [0.042, -0.405, 0.137]].map(([x, y, z]) => new Vector3(x * s, y, z))); root.add(new Mesh(new TubeGeometry(c, 12, 0.0038, 8), new MeshStandardMaterial({ color: "#efe9ff", roughness: 0.7 }))); }
 
   // Mug and the two hands holding it
-  const mug = makeMug(); root.add(mug);
+  const { root: mug, cup } = makeMug(); root.add(mug);
+  const top = new Vector3(0, 0.074, 0), uni = { uCrack: { value: 0 }, uGold: { value: 0 }, uT: { value: 0 }, uC: { value: top }, uAmp: { value: 0.42 } };
+  cup.geometry = shatter(cup.geometry, top, 0.066, 30, 0.0016, rnd); crackable(cup.material, uni); cup.frustumCulled = false;
   const flat = new MeshPhysicalMaterial({ color: SKIN, roughness: 0.55, sheen: 0.5, sheenColor: new Color("#ff8a5c") });
   const hands = new Mesh(sculpt(handSdf, [-0.11, -0.075, -0.095], [0.11, 0.045, 0.075], 0.0034), flat); hands.castShadow = true; mug.add(hands);
 
@@ -177,12 +175,13 @@ export function makeGirl() {
   function pose(p: Pose) {
     const breathe = Math.sin(p.t * 1.5) * 0.0025, s = p.sip;
     head.position.y = breathe; body.scale.set(1 + breathe * 2, 1, 1 + breathe * 5);
-    head.rotation.set(0.05 - s * 0.13 + Math.sin(p.t * 0.6) * 0.012, p.turn * (1 - s) + Math.sin(p.t * 0.37) * 0.03 * (1 - s), 0.05 * (1 - s) + Math.sin(p.t * 0.45) * 0.015);
+    head.rotation.set(0.05 - s * 0.13 + p.down * 0.3 - p.wow * 0.1 + Math.sin(p.t * 0.6) * 0.012, p.turn * (1 - s) + Math.sin(p.t * 0.37) * 0.03 * (1 - s), 0.05 * (1 - s) + Math.sin(p.t * 0.45) * 0.015);
     mug.position.lerpVectors(rest, lips, s); mug.position.z += Math.sin(s * Math.PI) * 0.03; mug.position.y += breathe; mug.rotation.x = -0.62 * s * s;
     mug.updateMatrix();
     for (const a of arms) bend(a.s, a.g, w.set(a.s * 0.079, -0.045, -0.066).applyMatrix4(mug.matrix));
-    const blink = Math.max(0, 1 - Math.abs(((p.t + 1.4) % 4.3) - 0.1) / 0.09), shut = Math.max(p.shut, blink);
-    eyes.forEach((e) => { e.scale.y = Math.max(0.02, 1 - shut); e.visible = shut < 0.9; });
+    const blink = Math.max(0, 1 - Math.abs(((p.t + 1.4) % 4.3) - 0.1) / 0.09), shut = Math.max(p.shut, blink * (1 - p.wow));
+    mouth.visible = p.wow < 0.5; oh.visible = !mouth.visible; oh.scale.set(0.0085 * p.wow, 0.0125 * p.wow, 0.003); head.position.z = -p.wow * 0.012;
+    eyes.forEach((e) => { e.scale.setScalar(1 + p.wow * 0.16); e.scale.y *= Math.max(0.02, 1 - shut); e.visible = shut < 0.9; });
     lashes.forEach((l) => { l.children[0].visible = shut < 0.55; l.children[1].visible = shut >= 0.55; });
     uni.uCrack.value = p.crack; uni.uGold.value = p.gold; uni.uT.value = p.t;
   }

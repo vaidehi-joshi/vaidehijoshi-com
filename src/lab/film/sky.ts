@@ -1,4 +1,4 @@
-import { BackSide, CubeCamera, HalfFloatType, LinearFilter, Matrix3, Mesh, Scene, ShaderMaterial, SphereGeometry, WebGLCubeRenderTarget, type CubeTexture, type WebGLRenderer } from "three";
+import { BackSide, CubeCamera, HalfFloatType, LinearFilter, Mesh, Scene, ShaderMaterial, SphereGeometry, WebGLCubeRenderTarget, type CubeTexture, type WebGLRenderer } from "three";
 
 export const NOISE = /* glsl */ `
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -46,7 +46,7 @@ vec3 mindSky(vec3 d, float t, float brew){
   return mix(c,vec3(.055,.022,.012)+c*vec3(.6,.3,.2),brew);
 }`;
 
-export const uSky = { uT: { value: 0 }, uDawn: { value: 0 }, uBrew: { value: 0 }, uIn: { value: new Matrix3() }, uNeb: { value: null as CubeTexture | null } };
+export const uSky = { uT: { value: 0 }, uDawn: { value: 0 }, uBrew: { value: 0 }, uNeb: { value: null as CubeTexture | null } };
 const VERT = `varying vec3 vD; void main(){ vD=(modelMatrix*vec4(position,0.)).xyz; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(vD,1.); gl_Position=p.xyww; }`;
 const TAIL = `\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n`;
 export function dome(kind: "world" | "mind") {
@@ -62,12 +62,6 @@ export function bakeNebula(renderer: WebGLRenderer, size: number) {
   const m = new Mesh(new SphereGeometry(1, 32, 20), new ShaderMaterial({ side: BackSide, depthWrite: false, vertexShader: VERT, fragmentShader: `varying vec3 vD; ${NOISE}${MIND.split("uniform samplerCube")[0]} void main(){ gl_FragColor=vec4(nebula(normalize(vD)),1.); }` }));
   m.frustumCulled = false; s.add(m); new CubeCamera(0.1, 10, target).update(renderer, s); m.geometry.dispose(); m.material.dispose(); uSky.uNeb.value = target.texture; return target;
 }
-/** A sphere that looks like a hole into the mind scene. */
-export const portalMaterial = () => new ShaderMaterial({
-  uniforms: uSky, vertexShader: `varying vec3 vW,vN; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vN=mat3(modelMatrix)*normal; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `uniform float uT; uniform mat3 uIn; varying vec3 vW,vN; ${NOISE}${MIND} void main(){ vec3 d=normalize(vW-cameraPosition); float e=1.-abs(dot(normalize(vN),d)); vec3 c=mindSky(normalize(uIn*d),uT,0.); float near=smoothstep(.12,.5,distance(vW,cameraPosition)); gl_FragColor=vec4(c+vec3(.45,.18,1.2)*(pow(e,2.5)*1.1+.10)*near,1.);${TAIL}}`,
-});
-
 /** Coffee with a spiral of cream, shared by the whirlpool and the mug. */
 export const coffeeMaterial = (radius: number, twist: number) => new ShaderMaterial({
   uniforms: { uT: uSky.uT, uR: { value: radius }, uTw: { value: twist }, uFade: { value: 1 } }, transparent: twist > 3,
