@@ -17,6 +17,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.2",
     "@fontsource-variable/hanken-grotesk": "^6.0.2",
     "@fontsource/rozha-one": "^6.0.0",
     "astro": "^7.3.8",
