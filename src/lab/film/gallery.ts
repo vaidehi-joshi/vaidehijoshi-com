@@ -24,7 +24,7 @@ export function makeGallery(urls: Record<string, string>, phone: boolean) {
   const wallU = { uGap: { value: GAP }, uN: { value: slots.length } };
   hall.add(Object.assign(new Mesh(new CylinderGeometry(R, R, H, 160, 1, true), new ShaderMaterial({ side: BackSide, uniforms: wallU, vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: `uniform float uGap,uN; varying vec3 vP; ${NOISE} void main(){ float a=atan(vP.x,-vP.z); if(a<-uGap*.7) a+=6.28318; float y=vP.y+${(H / 2).toFixed(2)}; float i=clamp(floor(a/uGap+.5),0.,uN-1.); float d=(a-i*uGap)*${R}.;
-      float top=4.55, w=sqrt(max(0.,top-y))*1.02+.0; float edge=1.-smoothstep(w*.72,w*1.12+.02,abs(d)); float pool=edge*mix(.35,1.,smoothstep(0.2,3.9,y))*smoothstep(top+.02,top-.35,y); float core=exp(-(d*d)*.9-pow((y-3.7)*.95,2.));
+      float top=4.55, w=sqrt(max(0.,top-y))*1.02+.0; float edge=1.-smoothstep(w*.72,w*1.12+.02,abs(d)); float pool=edge*mix(.35,1.,smoothstep(0.2,3.9,y))*smoothstep(top+.02,top-.35,y); float core=exp(-(d*d)*.9-(y-3.7)*(y-3.7)*.9);
       float pl=fbm(vec2(a*22.,y*2.2)); vec3 base=mix(vec3(.045,.018,.034),vec3(.075,.031,.045),pl); float sign=(i<.5||abs(i-8.)<.5||i>uN-1.5)?.26:1.; vec3 c=base*(.75+.35*y/5.4)+vec3(.36,.165,.075)*pool*(.72+.35*pl)*sign+vec3(.95,.56,.27)*core*.36*sign;
       c+=vec3(.9,.42,.16)*exp(-y*9.)*.35; c*=smoothstep(0.,.03,y); gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })), {}));
   hall.children[0].position.y = H / 2;
@@ -56,14 +56,14 @@ export function makeGallery(urls: Record<string, string>, phone: boolean) {
 
   // Floor: still coffee, just see-through enough to show the room upside down.
   const floor = new Mesh(new CircleGeometry(R, 96).rotateX(-Math.PI / 2), new ShaderMaterial({ transparent: true, uniforms: { uT: uSky.uT }, vertexShader: `varying vec3 vW; void main(){ vW=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragmentShader: `uniform float uT; varying vec3 vW; ${NOISE} void main(){ vec3 v=normalize(cameraPosition-vW); float r=length(vW.xz), a=atan(vW.z,vW.x), s=a*2.+log(r+.3)*3.4-uT*.05; float n=fbm(vec2(cos(s),sin(s))*2.+r*.5), cr=smoothstep(.52,.8,n)*smoothstep(10.,5.,r); float f=pow(1.-max(0.,v.y),2.2); float rp=noise(vW.xz*3.+uT*.25)*.06; vec3 c=mix(vec3(.018,.007,.006),vec3(.15,.065,.03),cr*.8)+vec3(.05,.02,.05)*f; gl_FragColor=vec4(c,clamp(.93-.85*f+rp,.12,1.));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); floor.renderOrder = 1; scene.add(floor);
+    fragmentShader: `uniform float uT; varying vec3 vW; ${NOISE} void main(){ vec3 v=normalize(cameraPosition-vW); float r=length(vW.xz), a=atan(vW.z,vW.x), s=a*2.+log(r+.3)*3.4-uT*.05; float n=fbm(vec2(cos(s),sin(s))*2.+r*.5), cr=smoothstep(.52,.8,n)*smoothstep(10.,5.,r); float f=pow(clamp(1.-v.y,0.,1.),2.2); float rp=noise(vW.xz*3.+uT*.25)*.06; vec3 c=mix(vec3(.018,.007,.006),vec3(.15,.065,.03),cr*.8)+vec3(.05,.02,.05)*f; gl_FragColor=vec4(c,clamp(.93-.85*f+rp,.12,1.));\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}` })); floor.renderOrder = 1; scene.add(floor);
 
   // Ceiling with the surface of the coffee turning above it.
   const lid = new Mesh(new RingGeometry(5, R, 96).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: "#1c0d18" })); lid.position.y = H; scene.add(lid);
   const rim = new Mesh(new TorusGeometry(5, 0.045, 10, 120).rotateX(Math.PI / 2), new MeshBasicMaterial({ color: new Color("#ffb066").multiplyScalar(1.7) })); rim.position.y = H; scene.add(rim);
   const well = new Mesh(new CylinderGeometry(5, 5, 2.4, 96, 1, true), new MeshBasicMaterial({ color: "#2a120d", side: BackSide })); well.position.y = H + 1.2; scene.add(well);
   const sm = coffeeMaterial(5.05, 2.8); sm.side = DoubleSide; const surface = new Mesh(new CircleGeometry(5.05, 96).rotateX(Math.PI / 2), sm); surface.position.y = H + 2.4; scene.add(surface);
-  const shaft = new Mesh(new CylinderGeometry(4.2, 5.4, H + 2.2, 64, 1, true), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: {}, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`, fragmentShader: `varying vec2 vU; void main(){ gl_FragColor=vec4(vec3(1.,.55,.28)*.022*pow(vU.y,1.5),1.); }` })); shaft.position.y = (H + 2.2) / 2; scene.add(shaft);
+  const shaft = new Mesh(new CylinderGeometry(4.2, 5.4, H + 2.2, 64, 1, true), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: {}, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`, fragmentShader: `varying vec2 vU; void main(){ gl_FragColor=vec4(vec3(1.,.55,.28)*.022*pow(max(0.,vU.y),1.5),1.); }` })); shaft.position.y = (H + 2.2) / 2; scene.add(shaft);
 
   // The permanent collection
   const plinth = new Mesh(new CylinderGeometry(1.9, 2.0, 0.5, 80), new MeshStandardMaterial({ color: "#4a2b2a", roughness: 0.4 })); plinth.position.y = 0.25; scene.add(plinth);
@@ -74,7 +74,7 @@ export function makeGallery(urls: Record<string, string>, phone: boolean) {
   let asked = false;
   return { scene, pics,
     /** Textures are only fetched once someone starts scrolling towards the room. */
-    load(done?: () => void) { if (asked) return; asked = true; pics.forEach((p, i) => loader.load(urls[works[i].id], (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; p.u.map.value = t; p.u.uShow.value = done ? 1 : 0.001; done?.(); })); },
+    load(ready: (t: Texture) => void, done?: () => void) { if (asked) return; asked = true; pics.forEach((p, i) => loader.load(urls[works[i].id], (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; ready(t); p.u.map.value = t; p.u.uShow.value = done ? 1 : 0.001; done?.(); })); },
     tick(t: number, dt: number, focus: number, hover: number) {
       pics.forEach((p, i) => { p.live += ((i === focus ? 1 : i === hover ? 0.45 : 0) - p.live) * Math.min(1, dt * 4); p.u.uLive.value = p.live; p.u.uAge.value += dt; if (p.u.uShow.value > 0) p.u.uShow.value = Math.min(1, p.u.uShow.value + dt * 1.5); });
       dp.forEach(([x, y, z, s, w], i) => { o.position.set(x, y + Math.sin(t * 0.4 + w) * 0.12, z); o.scale.setScalar(s * (phone ? 1.1 : 1)); o.updateMatrix(); drops.setMatrixAt(i, o.matrix); }); drops.instanceMatrix.needsUpdate = true; cat.tail.rotation.z = Math.sin(t * 1.1) * 0.06;

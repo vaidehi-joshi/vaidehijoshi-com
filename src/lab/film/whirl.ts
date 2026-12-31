@@ -1,12 +1,12 @@
-import { BoxGeometry, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Mesh, Scene, ShaderMaterial, Vector2 } from "three";
+import { BoxGeometry, Color, DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, Mesh, Scene, ShaderMaterial, Vector2 } from "three";
 import { seeded } from "./sdf";
-import { coffeeMaterial, dome, uSky } from "./sky";
+import { coffeeMaterial, uSky } from "./sky";
 
 /** The way down: a whirlpool of coffee with porcelain and sugar caught in it. */
 export function makeWhirl(phone: boolean) {
-  const scene = new Scene(), rnd = seeded(3), N = phone ? 1500 : 3200; scene.add(dome("mind"));
+  const scene = new Scene(), rnd = seeded(3), N = phone ? 1500 : 3200; scene.background = new Color("#4a2614");
   const prof: Vector2[] = []; for (let i = 0; i <= 80; i++) { const r = 0.02 + 19 * (i / 80) ** 2; prof.push(new Vector2(r, -12 / (1 + (r / 2.1) ** 2))); }
-  const cm = coffeeMaterial(19, 4.2); cm.side = DoubleSide; scene.add(new Mesh(new LatheGeometry(prof, 96), cm));
+  const cm = coffeeMaterial(19, 4.2); cm.side = DoubleSide; cm.transparent = false; scene.add(new Mesh(new LatheGeometry(prof, 96), cm));
   const box = new BoxGeometry(1, 0.62, 0.2), g = new InstancedBufferGeometry(); g.setIndex(box.index); g.setAttribute("position", box.getAttribute("position")); g.setAttribute("normal", box.getAttribute("normal")); g.instanceCount = N;
   const a = new Float32Array(N * 3), r = new Float32Array(N * 4); for (let i = 0; i < N; i++) { a.set([rnd() * 6.283, 0.9 + 15 * rnd() ** 0.8, 0.12 + rnd() ** 3 * 2.6], i * 3); r.set([rnd(), rnd(), rnd(), rnd()], i * 4); }
   g.setAttribute("aP", new InstancedBufferAttribute(a, 3)); g.setAttribute("aR", new InstancedBufferAttribute(r, 4));

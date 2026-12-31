@@ -1,4 +1,4 @@
-import { BackSide, CubeCamera, HalfFloatType, LinearFilter, Mesh, Scene, ShaderMaterial, SphereGeometry, WebGLCubeRenderTarget, type CubeTexture, type WebGLRenderer } from "three";
+import { BackSide, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector2, type Texture } from "three";
 
 export const NOISE = /* glsl */ `
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -33,34 +33,15 @@ vec3 worldSky(vec3 d, float t, float dawn){
     vec3 cl=mix(cn,cd,dawn); cl=mix(mix(vec3(.075,.045,.19),vec3(.85,.32,.14),dawn),cl,smoothstep(.0,.22,-h+.02)); c=mix(c,cl,smoothstep(edge+.02,edge-.01,h)); }
   return c;
 }`;
-/** What it looks like in there. */
-const MIND = /* glsl */ `
-vec3 nebula(vec3 d){ float t=0.;
-  vec3 w=d*2.1+vec3(0.,t*.012,t*.02); float a=fbm3(w), b=fbm3(w*1.7+a*2.6+4.); float v=smoothstep(.38,.86,b);
-  vec3 c=mix(vec3(.012,.008,.04),vec3(.17,.05,.46),v); c+=vec3(.42,.17,.95)*pow(v,3.)*.75; c+=vec3(.75,.30,.10)*pow(smoothstep(.45,.8,fbm3(w*1.3+11.)),2.)*.5;
-  return c; }
-uniform samplerCube uNeb;
-vec3 mindSky(vec3 d, float t, float brew){
-  float a=t*.006; vec3 r=vec3(cos(a)*d.x-sin(a)*d.y,sin(a)*d.x+cos(a)*d.y,d.z); vec3 c=textureCube(uNeb,vec3(-r.x,r.yz)).rgb;
-  c+=(stars(d,60.)+stars(d,110.)*.7)*vec3(1.,.93,1.25)*.9;
-  return mix(c,vec3(.055,.022,.012)+c*vec3(.6,.3,.2),brew);
-}`;
-
-export const uSky = { uT: { value: 0 }, uDawn: { value: 0 }, uBrew: { value: 0 }, uNeb: { value: null as CubeTexture | null } };
+export const uSky = { uT: { value: 0 }, uDawn: { value: 0 } };
 const VERT = `varying vec3 vD; void main(){ vD=(modelMatrix*vec4(position,0.)).xyz; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(vD,1.); gl_Position=p.xyww; }`;
 const TAIL = `\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n`;
-export function dome(kind: "world" | "mind") {
+export function dome() {
   const m = new Mesh(new SphereGeometry(1, 32, 20), new ShaderMaterial({
     uniforms: uSky, side: BackSide, depthWrite: false, vertexShader: VERT,
-    fragmentShader: `uniform float uT,uDawn,uBrew; varying vec3 vD; ${NOISE}${kind === "world" ? WORLD : MIND} void main(){ gl_FragColor=vec4(${kind === "world" ? "worldSky(normalize(vD),uT,uDawn)" : "mindSky(normalize(vD),uT,uBrew)"},1.);${TAIL}}`,
+    fragmentShader: `uniform float uT,uDawn; varying vec3 vD; ${NOISE}${WORLD} void main(){ gl_FragColor=vec4(worldSky(normalize(vD),uT,uDawn),1.);${TAIL}}`,
   }));
   m.frustumCulled = false; m.renderOrder = 5; return m; // after the solid things, so hidden sky costs nothing
-}
-/** Paints the nebula once; it is far too heavy to work out every frame. */
-export function bakeNebula(renderer: WebGLRenderer, size: number) {
-  const target = new WebGLCubeRenderTarget(size, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter }), s = new Scene();
-  const m = new Mesh(new SphereGeometry(1, 32, 20), new ShaderMaterial({ side: BackSide, depthWrite: false, vertexShader: VERT, fragmentShader: `varying vec3 vD; ${NOISE}${MIND.split("uniform samplerCube")[0]} void main(){ gl_FragColor=vec4(nebula(normalize(vD)),1.); }` }));
-  m.frustumCulled = false; s.add(m); new CubeCamera(0.1, 10, target).update(renderer, s); m.geometry.dispose(); m.material.dispose(); uSky.uNeb.value = target.texture; return target;
 }
 /** Coffee with a spiral of cream, shared by the whirlpool and the mug. */
 export const coffeeMaterial = (radius: number, twist: number) => new ShaderMaterial({
@@ -70,10 +51,18 @@ export const coffeeMaterial = (radius: number, twist: number) => new ShaderMater
     float r=length(vP.xz)/uR, a=atan(vP.z,vP.x); float s=a+log(r+.02)*uTw-uT*(.35+.12/(r+.12)); vec2 q=vec2(cos(s),sin(s));
     float n=fbm(q*2.2+vec2(r*3.5,0.)), arm=.5+.5*sin(s*2.+n*4.5+r*2.); float cream=smoothstep(.55,.95,arm*(.55+n*.95));
     float fine=fbm(q*7.+r*14.); cream*=.55+.75*fine; vec3 c=mix(vec3(.030,.011,.006),vec3(.21,.080,.030),smoothstep(.2,.8,n)); c=mix(c,vec3(.86,.55,.30),clamp(cream,0.,1.)*smoothstep(1.05,.55,r));
-    vec3 v=normalize(cameraPosition-vW); vec3 nn=normalize(vN+vec3(fine-.5,0.,n-.5)*.5); float f=pow(1.-abs(dot(nn,v)),4.); c+=vec3(.30,.13,.75)*f*.35; c+=vec3(1.,.75,.5)*pow(max(0.,dot(reflect(-v,nn),normalize(vec3(.3,1.,.2)))),30.)*.35;
+    vec3 v=normalize(cameraPosition-vW); vec3 nn=normalize(vN+vec3(fine-.5,0.,n-.5)*.5); float f=pow(max(0.,1.-abs(dot(nn,v))),4.); c+=vec3(.30,.13,.75)*f*.35; c+=vec3(1.,.75,.5)*pow(max(0.,dot(reflect(-v,nn),normalize(vec3(.3,1.,.2)))),30.)*.35;
     gl_FragColor=vec4(c,uTw>3.?smoothstep(1.,.72,r)*uFade:1.);${TAIL}}`,
 });
 export const steamMaterial = () => new ShaderMaterial({
   uniforms: { uT: uSky.uT, uA: { value: 1 } }, transparent: true, depthWrite: false, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `uniform float uT,uA; varying vec2 vU; ${NOISE} void main(){ float y=vU.y, x=(vU.x-.5)*2.; x+=(noise(vec2(y*2.6-uT*.55,3.))-.5)*1.1*y; float w=.16+.5*y; float n=fbm(vec2(x*1.8,y*2.8-uT*.6)); float a=smoothstep(w,0.,abs(x))*smoothstep(.0,.12,y)*smoothstep(1.,.35,y)*smoothstep(.28,.7,n); gl_FragColor=vec4(vec3(.86,.80,1.),a*.55*uA);${TAIL}}`,
 });
+
+/** Laid over a finished shot: opens a soft circle onto the next one, so scenes melt into each other. */
+export function dissolve() {
+  const u = { uNext: { value: null as Texture | null }, uRes: { value: new Vector2(1, 1) }, uK: { value: 0 } };
+  const m = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: u, transparent: true, depthTest: false, depthWrite: false, vertexShader: `void main(){ gl_Position=vec4(position.xy,0.,1.); }`,
+    fragmentShader: `uniform sampler2D uNext; uniform vec2 uRes; uniform float uK; void main(){ vec2 s=gl_FragCoord.xy/uRes, d=(s-.5)*vec2(uRes.x/uRes.y,1.); float r=length(d)/length(vec2(uRes.x/uRes.y,1.)*.5); float a=1.-smoothstep(uK*1.9-.9,uK*1.9,r); a*=smoothstep(0.,.25,uK); if(a<.004) discard; gl_FragColor=vec4(texture2D(uNext,s).rgb,a);${TAIL}}` }));
+  m.frustumCulled = false; m.renderOrder = 999; m.visible = false; return { mesh: m, u };
+}

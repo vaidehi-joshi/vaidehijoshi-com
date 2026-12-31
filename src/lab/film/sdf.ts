@@ -70,48 +70,4 @@ export function paint(g: BufferGeometry, f: (p: Vector3, out: Color) => void) {
   g.setAttribute("color", new BufferAttribute(col, 3)); return g;
 }
 
-/**
- * Cuts the part of a mesh near `centre` into solid shards with real thickness.
- * aCell = shard centre + delay (-1 stays put), aIn = 1 on the freshly exposed inside faces.
- */
-export function shatter(g: BufferGeometry, centre: Vector3, radius: number, count: number, thick: number, rnd: () => number) {
-  const P = g.getAttribute("position"), N = g.getAttribute("normal"), I = g.index!, tris = I.count / 3;
-  const v = (i: number) => new Vector3().fromBufferAttribute(P, i), mid: Vector3[] = [], near: number[] = [];
-  for (let t = 0; t < tris; t++) {
-    const m = v(I.getX(t * 3)).add(v(I.getX(t * 3 + 1))).add(v(I.getX(t * 3 + 2))).divideScalar(3); mid.push(m);
-    if (m.distanceTo(centre) < radius) near.push(t);
-  }
-  const seeds: Vector3[] = [], cells = new Int32Array(tris).fill(-1);
-  for (let i = 0; i < count; i++) { let best = mid[near[0]], far = -1; for (let k = 0; k < 5; k++) { const c = mid[near[Math.floor(rnd() * near.length)]]; const d = seeds.reduce((a, s) => Math.min(a, s.distanceTo(c)), 9); if (d > far) { far = d; best = c; } } seeds.push(best); }
-  for (const t of near) { let b = 9; seeds.forEach((s, i) => { const d = s.distanceTo(mid[t]); if (d < b) { b = d; cells[t] = i; } }); }
-  // Slide the vertices on each border onto the clean line between two shards, so edges are straight, not ragged.
-  const touch = new Map<number, Set<number>>();
-  for (let t = 0; t < tris; t++) for (let e = 0; e < 3; e++) { const i = I.getX(t * 3 + e); (touch.get(i) ?? touch.set(i, new Set()).get(i)!).add(cells[t]); }
-  for (const [i, set] of touch) {
-    const cs = [...set]; if (cs.length < 2) continue; const p = v(i), a = seeds[cs.find((c) => c >= 0)!], other = cs.filter((c) => c >= 0)[1];
-    if (cs.includes(-1)) { const d = p.distanceTo(centre), k = radius / d; p.lerp(centre.clone().add(p.clone().sub(centre).multiplyScalar(k)), Math.min(1, 0.008 / Math.abs(d - radius + 1e-6))); P.setXYZ(i, p.x, p.y, p.z); }
-    if (cs.length === 2 && other !== undefined) { const b = seeds[other], n = b.clone().sub(a).normalize(), d = p.clone().sub(a.clone().add(b).multiplyScalar(0.5)).dot(n); p.addScaledVector(n, -Math.max(-0.006, Math.min(0.006, d))); P.setXYZ(i, p.x, p.y, p.z); }
-  }
-  const owner = new Map<number, number[]>(), key = (a: number, b: number) => Math.min(a, b) * 1e6 + Math.max(a, b);
-  for (let t = 0; t < tris; t++) for (let e = 0; e < 3; e++) { const k = key(I.getX(t * 3 + e), I.getX(t * 3 + ((e + 1) % 3))); (owner.get(k) ?? owner.set(k, []).get(k)!).push(t); }
-  const pos: number[] = [], nor: number[] = [], cell: number[] = [], inn: number[] = [], jit = seeds.map(() => rnd());
-  const put = (p: Vector3, n: Vector3, c: number, i: number) => {
-    pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); inn.push(i);
-    if (c < 0) cell.push(0, 0, 0, -1); else cell.push(seeds[c].x, seeds[c].y, seeds[c].z, (seeds[c].distanceTo(centre) / radius) * 0.55 + jit[c] * 0.2);
-  };
-  for (let t = 0; t < tris; t++) {
-    const c = cells[t], ids = [0, 1, 2].map((e) => I.getX(t * 3 + e)), p = ids.map(v), n = ids.map((i) => new Vector3().fromBufferAttribute(N, i)), q = p.map((a, i) => a.clone().addScaledVector(n[i], -thick));
-    for (let e = 0; e < 3; e++) put(p[e], n[e], c, 0);
-    if (c >= 0) for (const e of [2, 1, 0]) put(q[e], n[e].clone().negate(), c, 1);
-    for (let e = 0; e < 3; e++) {
-      const f = (e + 1) % 3, o = owner.get(key(ids[e], ids[f]))!; if (!o.some((x) => cells[x] !== c)) continue;
-      const w = p[f].clone().sub(p[e]).cross(n[e]).normalize();
-      for (const x of [p[e], q[e], q[f], p[e], q[f], p[f]]) put(x, w, c, 1);
-    }
-  }
-  const out = new BufferGeometry(), set = (k: string, a: number[], s: number) => out.setAttribute(k, new BufferAttribute(new Float32Array(a), s));
-  set("position", pos, 3); set("normal", nor, 3); set("aCell", cell, 4); set("aIn", inn, 1);
-  return out;
-}
-
 export function seeded(a: number) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
