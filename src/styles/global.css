@@ -1,0 +1,22 @@
+:root {
+  color-scheme: dark;
+  --bg: #0e0a12;
+  --text: #f6f0f3;
+  --muted: #b5a6b1;
+  --accent: #ff3d8b;
+  --accent-hi: #ff6ba6;
+  --on-accent: #1d0410;
+  --display: "Rozha One", "Bodoni 72", Didot, serif;
+  --sans: "Hanken Grotesk Variable", system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 1.0625rem/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+.wrap { width: 100%; max-width: 120rem; margin-inline: auto; padding-inline: clamp(1.125rem, 3.4vw, 3.5rem); }
+::selection { background: var(--accent); color: var(--on-accent); }
+:focus-visible { outline: 2px solid var(--accent-hi); outline-offset: 4px; border-radius: 4px; }
+.skip { position: absolute; top: -5rem; left: 1rem; z-index: 10; padding: 0.75rem 1rem; background: var(--text); color: var(--bg); border-radius: 0.5rem; }
+.skip:focus { top: 1rem; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}

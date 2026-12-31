@@ -1,0 +1,129 @@
+---
+import StaticNetwork from "./StaticNetwork.astro";
+import { nodes } from "../scene/graph";
+---
+<section class="hero" data-hero aria-labelledby="name">
+  <div class="stage" data-stage>
+    <div class="fallback"><StaticNetwork layout="wide" /><StaticNetwork layout="tall" /></div>
+    <div class="labels" aria-hidden="true">
+      {nodes.filter((n) => n.label).map((n) => (
+        <div class="label" data-label={n.id} data-name={n.label}>
+          <span class="role">{n.label}</span><span class="says" data-says></span>
+        </div>
+      ))}
+    </div>
+  </div>
+
+  <div class="copy wrap">
+    <h1 id="name"><span>Vaidehi</span> <span>Joshi</span></h1>
+    <div class="row">
+      <p class="lede">
+        I build <strong>multi-agent AI systems</strong>, and the data and cloud infrastructure underneath them.
+        Currently a forward deployed engineer at Realfast.
+      </p>
+      <div class="aside">
+        <p class="quote">
+          I'm just a girl, standing in front of a bug, pretending she knows what went wrong.
+        </p>
+        <div class="run">
+          <button type="button" class="button" data-run>Throw them a bug</button>
+          <p class="live" data-live aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { startHero } from "../scene/hero";
+  document.querySelectorAll<HTMLElement>("[data-hero]").forEach(startHero);
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 100svh;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  /* Takes whatever height the copy leaves, so the name never lands on the agents. */
+  .stage {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 11rem;
+    margin: 2.5rem 0 -1.5rem;
+    z-index: -1;
+  }
+  .stage :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    -webkit-mask-image: linear-gradient(transparent, #000 10%, #000 86%, transparent);
+    mask-image: linear-gradient(transparent, #000 10%, #000 86%, transparent);
+  }
+  .labels { position: absolute; inset: 0; z-index: 1; visibility: hidden; pointer-events: none; }
+  .has-webgl .labels { visibility: visible; }
+  .has-webgl .stage :global(canvas) { opacity: 1; transition: opacity 0.9s ease; }
+  .has-webgl .fallback { opacity: 0; visibility: hidden; transition: opacity 0.7s ease, visibility 0s 0.7s; }
+
+  .label { position: absolute; top: 0; left: 0; width: max-content; max-width: 13rem; padding-block: 0.45rem; text-align: center; }
+  .role { display: block; font-size: 0.875rem; font-weight: 500; color: var(--muted); transition: color 0.25s; }
+  .says {
+    display: none;
+    font-size: 1rem;
+    line-height: 1.3;
+    font-weight: 600;
+    text-wrap: balance;
+    color: var(--text);
+    text-shadow: 0 0 12px var(--bg), 0 0 4px var(--bg);
+  }
+  .label.is-active { z-index: 1; }
+  .label.is-active .role { color: var(--accent); }
+  .label.is-active .says { display: block; }
+
+  .stage:global(.is-short) .label:not(.is-active) { visibility: hidden; }
+
+  .copy { padding-bottom: clamp(1.5rem, 4vh, 3rem); }
+  h1 {
+    margin: 0 0 clamp(0.75rem, 2.5vh, 1.75rem) -0.02em;
+    font: 400 min(15.2vw, 34vh, 20rem) / 0.88 var(--display);
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+  }
+  .row { display: grid; grid-template-columns: minmax(0, 32rem) minmax(0, 24rem); justify-content: space-between; gap: 2rem 4rem; align-items: start; }
+  .lede { margin: 0; font-size: clamp(1.125rem, 1.45vw, 1.375rem); line-height: 1.45; color: var(--muted); text-wrap: pretty; }
+  .lede strong { color: var(--text); font-weight: 600; }
+  .quote { margin: 0 0 1rem; font-size: 1.0625rem; line-height: 1.45; text-wrap: balance; }
+  .button {
+    min-height: 2.875rem;
+    padding: 0 1.35rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font: 650 1rem var(--sans);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .button:hover { background: var(--accent-hi); }
+  .button:active { transform: translateY(1px); }
+  .run { display: flex; align-items: center; gap: 1rem; }
+  .button { flex: none; }
+  .live { margin: 0; line-height: 1.3; text-wrap: balance; }
+  /* With 3D on, the agents' lines appear next to them, so this is for screen readers until the end. */
+  .has-webgl:not(.is-done) .live { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
+
+  @media (max-width: 720px) {
+    .stage { min-height: 19rem; margin: 3.5rem 0 -0.5rem; }
+    h1 { font-size: min(26.5vw, 9.5rem); line-height: 0.8; }
+    h1 span { display: block; }
+    .row { grid-template-columns: 1fr; gap: 1.25rem; }
+    .label { max-width: 10.5rem; padding-block: 0.25rem; }
+    .role { font-size: 0.8125rem; }
+    .says { font-size: 0.9375rem; }
+  }
+</style>

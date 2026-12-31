@@ -1,5 +1,7 @@
-
 {
+  "framework": "astro",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
   "redirects": [
     { "source": "/resume", "destination": "/vaidehi_joshi_resume.pdf" }
   ]

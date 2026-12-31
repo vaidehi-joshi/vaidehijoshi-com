@@ -1,0 +1,63 @@
+---
+/** The hero scene as a plain SVG: shown before 3D loads, and whenever WebGL can't. */
+import { cameraDistance, edges, FOV, frame, nodeById, nodes, seeded, strand, type Layout, type Vec3 } from "../scene/graph";
+
+interface Props { layout: Layout }
+const { layout } = Astro.props;
+const { halfW, halfH } = frame[layout];
+const S = 100;
+const W = halfW * 2 * S;
+const H = halfH * 2 * S;
+const D = cameraDistance(layout, halfW / halfH);
+const scale = halfH / Math.tan((FOV * Math.PI) / 360) * S;
+const project = ([x, y, z]: Vec3) => [W / 2 + (x * scale) / (D - z), H / 2 - (y * scale) / (D - z)];
+const rand = seeded(21);
+
+const paths = edges.map(([from, to], e) => {
+  const a = nodeById(from)[layout];
+  const b = nodeById(to)[layout];
+  const bow = (e % 2 ? 1 : -1) * (layout === "tall" ? 0.16 : 0.3);
+  return Array.from({ length: 16 }, () => {
+    const f = strand(a, b, bow, rand() * Math.PI * 2, (layout === "tall" ? 0.26 : 0.44) * Math.sqrt(rand()), 2.6);
+    return Array.from({ length: 15 }, (_, i) => project(f(i / 14)).map((n) => n.toFixed(0)).join(" "))
+      .map((p, i) => (i ? "L" : "M") + p).join("");
+  }).join("");
+});
+const orbs = nodes.filter((n) => n.label).map((n) => {
+  const [x, y] = project(n[layout]);
+  const r = (n.radius * (layout === "tall" ? 0.66 : 1) * scale) / (D - n[layout][2]);
+  return { ...n, x, y, r };
+});
+---
+<svg class:list={["network", layout]} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+  <defs>
+    <radialGradient id={`orb-${layout}`} cx="38%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#4a3546" /><stop offset=".45" stop-color="#1b1220" /><stop offset=".85" stop-color="#2c1e2e" /><stop offset="1" stop-color="#a58a9b" />
+    </radialGradient>
+    <radialGradient id={`hot-${layout}`} cx="38%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#ffd0e2" /><stop offset=".4" stop-color="#ff3d8b" /><stop offset="1" stop-color="#8e1249" />
+    </radialGradient>
+  </defs>
+  {paths.map((d) => <path d={d} />)}
+  {orbs.map((o) => (
+    <g data-node={o.id}>
+      <circle cx={o.x} cy={o.y} r={o.r} fill={`url(#orb-${layout})`} />
+      <circle class="hot" cx={o.x} cy={o.y} r={o.r} fill={`url(#hot-${layout})`} />
+      <text x={o.x} y={o.above?.includes(layout) ? o.y - o.r - 14 : o.y + o.r + (layout === "tall" ? 22 : 26)}>{o.label}</text>
+    </g>
+  ))}
+</svg>
+
+<style>
+  .network { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .tall { display: none; }
+  path { fill: none; stroke: #c97ba3; stroke-opacity: 0.24; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  text { fill: var(--muted); font: 500 15px var(--sans); text-anchor: middle; }
+  .hot { opacity: 0; }
+  .is-active .hot { opacity: 1; }
+  .is-active text { fill: var(--text); }
+  @media (max-width: 720px), (max-aspect-ratio: 1/1) {
+    .wide { display: none; }
+    .tall { display: block; }
+  }
+</style>
