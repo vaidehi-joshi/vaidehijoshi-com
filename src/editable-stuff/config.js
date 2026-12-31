@@ -13,11 +13,11 @@ const mainBody = {
   icons: [
     {
       image: "fa-github",
-      url: "https://github.com/Vaidehi-Joshi",
+      url: "https://github.com/vaidehi-joshi",
     },
     {
       image: "fa-linkedin",
-      url: "https://www.linkedin.com/in/vaidehi-joshi-b005b1b7/",
+      url: "https://linkedin.com/in/vaidehij",
     },
   ],
 };

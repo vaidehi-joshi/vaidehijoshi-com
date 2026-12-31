@@ -40,19 +40,23 @@ const AboutMe = ({ heading, message, link, imgSize, resume }) => {
 
 
   return (
-    <Jumbotron id="aboutme" className="m-0">
+    <Jumbotron id="aboutme" className="m-0" style={{ background: 'linear-gradient(to bottom, #ffffff, #f8f9fc)' }}>
       <div className="container row">
-        <div className="col-5 d-none d-lg-block align-self-center">
+        <div className="col-5 d-none d-lg-block align-self-center text-center">
           {showPic && (
-            <img
+            <div
               ref={imageRef}
-              className={`border border-secondary rounded-circle scroll-animate-scale ${imageVisible ? 'animate-in' : ''}`}
-              src={profilePicUrl}
-              alt="profilepicture"
-              width={imgSize}
-              height={imgSize}
-              style={{ objectFit: 'cover' }}
-            />
+              className={`profile-gradient-ring d-inline-block scroll-animate-scale ${imageVisible ? 'animate-in' : ''}`}
+            >
+              <img
+                className="rounded-circle"
+                src={profilePicUrl}
+                alt="profilepicture"
+                width={imgSize}
+                height={imgSize}
+                style={{ objectFit: 'cover', display: 'block' }}
+              />
+            </div>
           )}
         </div>
         <div className={`col-lg-${showPic ? "7" : "12"}`}>

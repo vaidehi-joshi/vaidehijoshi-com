@@ -2,10 +2,13 @@ import React from "react";
 import Container from "react-bootstrap/Container";
 
 const Footer = (props) => {
-  const bgStyle = { background: "linear-gradient(to bottom, #ffffff, #f0f2f5)" };
+  const bgStyle = {
+    background: "linear-gradient(to bottom, #f8f9fc, #eef0f5)",
+    borderTop: "1px solid rgba(0,0,0,0.06)",
+  };
 
   return (
-    <footer style={bgStyle} className="mt-auto py-5 text-center ">
+    <footer style={bgStyle} className="mt-auto py-5 text-center">
       <Container>
         {props.children}
 {/*         <i className="fas fa-code" /> with <i className="fas fa-heart" /> by{" "} */}

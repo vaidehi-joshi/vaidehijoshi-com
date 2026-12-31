@@ -64,10 +64,11 @@ const MainBody = React.forwardRef(
             ))}
           </div>
           <a
-            className="btn btn-outline-light btn-lg scroll-animate-scale"
+            className="btn btn-outline-light btn-lg mt-2"
             href="#aboutme"
             role="button"
             aria-label="Learn more about me"
+            style={{ borderWidth: '2px' }}
           >
             More about me
           </a>

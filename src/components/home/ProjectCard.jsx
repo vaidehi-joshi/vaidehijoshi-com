@@ -15,12 +15,14 @@ const ProjectCard = ({ value }) => {
   } = value;
   return (
     <Col md={6}>
-      <Card className="card shadow-lg p-3 mb-5 bg-white rounded">
+      <Card className="card shadow p-3 mb-5 bg-white">
         <Card.Body>
-          <Card.Title as="h5">{name || <Skeleton />} </Card.Title>
-          <Card.Text>{(!description) ? "" : description || <Skeleton count={3} />} </Card.Text>
+          <Card.Title as="h5" className="fw-semibold mb-2">{name || <Skeleton />}</Card.Title>
+          <Card.Text className="text-muted" style={{ fontSize: '0.9rem', minHeight: '3rem' }}>
+            {(!description) ? "" : description || <Skeleton count={3} />}
+          </Card.Text>
           {svn_url ? <CardButtons svn_url={svn_url} /> : <Skeleton count={2} />}
-          <hr />
+          <hr className="my-3" />
           {languages_url ? (
             <Language languages_url={languages_url} repo_url={svn_url} />
           ) : (
