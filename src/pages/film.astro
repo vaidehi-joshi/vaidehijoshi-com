@@ -5,12 +5,11 @@ import { getImage } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import { artist, works } from "../data/works";
 import { site } from "../data/site";
+import { LENGTH } from "../lab/film/timing";
 const files = import.meta.glob<{ default: ImageMetadata }>("../assets/paintings/*.webp", { eager: true });
 const art = Object.fromEntries(Object.entries(files).map(([k, v]) => [k.split("/").pop()!.replace(".webp", ""), v.default]));
-const urls = Object.fromEntries(works.map((w) => [w.id, art[w.id].src]));
-const thumbs = Object.fromEntries(await Promise.all(works.map(async (w) => [w.id, (await getImage({ src: art[w.id], width: 720, format: "webp" })).src])));
-/** Screens of scrolling; must match LENGTH in film.ts. */
-const LENGTH = 6.8 + 13 * 0.85 + 0.35 + 1.05 + 2;
+const ids = [...works.map((w) => w.id), "artist"], urls = Object.fromEntries(ids.map((id) => [id, art[id].src]));
+const thumbs = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, (await getImage({ src: art[id], width: 720, format: "webp" })).src])));
 ---
 <Base>
   <main id="main" class="film" data-film style={`--len:${LENGTH}`} data-paintings={JSON.stringify(urls)}>
@@ -19,16 +18,16 @@ const LENGTH = 6.8 + 13 * 0.85 + 0.35 + 1.05 + 2;
       <nav class="top" aria-label="Main"><a href="#top" data-go="0">Vaidehi Joshi</a><span><button type="button" data-go="gallery">Gallery</button><button type="button" data-list>Read as a list</button><a href={site.resume}>Resume</a></span></nav>
       <section class="cap open" data-at="-1,0.75">
         <h1><span>Vaidehi</span> <span>Joshi</span></h1>
-        <p class="lede">I build <strong>multi-agent AI systems</strong>, and the data and cloud infrastructure underneath them.</p>
+        <p class="lede">Software engineer. I put AI agents to work so I can drink my coffee while it's hot.</p>
         <p class="hint" aria-hidden="true">Scroll to come in</p>
       </section>
       <p class="cap line left" data-at="1.0,1.95">I'm just a girl, standing in front of a bug,</p>
       <p class="cap line right" data-at="2.1,3.0">pretending she knows what went wrong.</p>
-      <p class="cap line low" data-at="4.3,5.15">It's deeper than it looks.</p>
+      <p class="cap line low" data-at="4.5,5.9">It's deeper than it looks.</p>
       <div class="tag" data-tag hidden><p><span data-count></span><strong data-org></strong><span data-when></span></p><button type="button" data-look>Look closer</button></div>
       <section class="cap end" data-at="end">
-        <h2>Good morning.</h2>
-        <p>Coffee's finished. Want to build something?</p>
+        <h2>It was a typo.</h2>
+        <p>Ellie knew the whole time. Want to build something with us?</p>
         <p class="links"><a class="main" href={`mailto:${site.email}`}>Email me</a><a href={site.resume}>Resume</a><a href={site.github}>GitHub</a><a href={site.linkedin}>LinkedIn</a></p>
       </section>
       <p class="load" data-load>Making coffee…</p>
@@ -45,25 +44,31 @@ const LENGTH = 6.8 + 13 * 0.85 + 0.35 + 1.05 + 2;
             <p class="role">{w.role}</p>
             {w.stat && <p class="stat"><strong>{w.stat[0]}</strong> {w.stat[1]}</p>}
             <ul>{w.notes.map((n) => <li>{n}</li>)}</ul>
-            <dl><dt>Medium</dt><dd>{w.medium}</dd><dt>Painting</dt><dd><em>{w.painting}</em>, after {w.after}</dd></dl>
-            {w.credit && <p class="credit"><a href={w.credit.href}>{w.credit.text}</a></p>}
+            <dl><dt>Medium</dt><dd>{w.medium}</dd><dt>Painting</dt><dd><em>{w.painting}</em>, after {w.after}</dd>{w.source && <><dt>Source</dt><dd><a href={w.source}>{w.source.replace("https://", "")}</a></dd></>}</dl>
           </div>
         </article>
       ))}
-      <article class="artist">
-        <div><h3>About the artist</h3>{artist.study.map(([a, b, c]) => <p><strong>{a}</strong><br />{b}, {c}</p>)}<dl><dt>Materials</dt><dd>{artist.materials}</dd><dt>Awards</dt><dd>{artist.awards.join(". ")}</dd></dl></div>
+      <article class="artist" data-work="artist" data-name={site.name} data-dates="Self-portrait">
+        <img src={thumbs.artist} alt="Vaidehi, painted in oils like an old museum portrait" width={art.artist.width} height={art.artist.height} loading="lazy" />
+        <div>
+          <p class="when">About the artist</p>
+          <h3 tabindex="-1">{site.name}</h3>
+          <div class="study">{artist.study.map(([a, b, c]) => <p><strong>{a}</strong><br />{b}, {c}</p>)}</div>
+          <dl><dt>Skills</dt><dd>{artist.skills}</dd><dt>Awards</dt><dd>{artist.awards.map((a) => <div>{a}</div>)}</dd><dt>Painting</dt><dd><em>{artist.portrait}</em></dd><dt>Source</dt><dd><a href={site.github}>{site.github.replace("https://", "")}</a></dd></dl>
+        </div>
       </article>
     </dialog>
   </main>
 </Base>
 <script>
   import type { Film } from "../lab/film/film";
-  import { LENGTH, RISE, WAKE, WALK, makeFilm, timeOf } from "../lab/film/film";
-  import { slots } from "../lab/film/gallery";
+  import { makeFilm, timeOf } from "../lab/film/film";
+  import { ME, slots } from "../lab/film/gallery";
+  import { LENGTH, RISE, WAKE, WALK } from "../lab/film/timing";
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
   const root = $("[data-film]"), host = $("[data-host]"), veil = $("[data-veil]"), load = $("[data-load]"), notes = $<HTMLDialogElement>("[data-notes]"), tag = $("[data-tag]"), look = $("[data-look]");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches, arts = [...document.querySelectorAll<HTMLElement>("[data-work]")];
-  const caps = [...root.querySelectorAll<HTMLElement>("[data-at]")].map((el) => ({ el, at: el.dataset.at === "end" ? [WAKE + 1.35, 999] : el.dataset.at!.split(",").map(Number), on: -1 }));
+  const caps = [...root.querySelectorAll<HTMLElement>("[data-at]")].map((el) => ({ el, at: el.dataset.at === "end" ? [WAKE + 1.5, 999] : el.dataset.at!.split(",").map(Number), on: -1 }));
   const ease = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
   let film: Film | null = null, current = -1, shown = -2, from: HTMLElement | null = null;
   const scrollToTime = (t: number, smooth = false) => scrollTo({ top: (t / LENGTH) * (document.documentElement.scrollHeight - innerHeight), behavior: smooth && !still ? "smooth" : "instant" });
@@ -74,11 +79,11 @@ const LENGTH = 6.8 + 13 * 0.85 + 0.35 + 1.05 + 2;
       c.el.style.opacity = String(v); c.el.style.visibility = v < 0.01 ? "hidden" : "visible"; c.el.style.translate = `0 ${(1 - i) * 28 - (1 - o) * 28}px`;
     }
     veil.style.opacity = String(cut);
-    const s = t > WALK - 0.25 && t < RISE + 0.1 ? slots[slot] : undefined, work = s?.kind === "work" ? s.index : -1;
-    if (work !== shown) { shown = work; tag.hidden = work < 0; if (work >= 0) { $("[data-count]").textContent = `${work + 1} of ${arts.length}`; $("[data-org]").textContent = arts[work].dataset.name!; $("[data-when]").textContent = arts[work].dataset.dates!; } }
+    const s = t > WALK - 0.25 && t < RISE + 0.1 ? slots[slot] : undefined, work = s?.kind === "work" ? s.index : s?.kind === "artist" ? ME : -1;
+    if (work !== shown) { shown = work; tag.hidden = work < 0; if (work >= 0) { $("[data-count]").textContent = work === ME ? "The artist" : `${work + 1} of ${ME}`; $("[data-org]").textContent = arts[work].dataset.name!; $("[data-when]").textContent = arts[work].dataset.dates!; } }
   };
   const show = (work: number, uv?: Parameters<Film["focus"]>[1]) => {
-    current = (work + arts.length) % arts.length; notes.dataset.mode = "one"; arts.forEach((a, i) => (a.hidden = i !== current)); film?.focus(current, uv); scrollToTime(timeOf(current)); history.replaceState(null, "", `#${arts[current].dataset.work}`);
+    current = (work + arts.length) % arts.length; notes.dataset.mode = "one"; arts.forEach((a, i) => (a.hidden = i !== current)); film?.focus(current, uv); film?.leap(); scrollToTime(timeOf(current)); history.replaceState(null, "", `#${arts[current].dataset.work}`);
     if (!notes.open) { from = document.activeElement as HTMLElement; notes.showModal(); document.documentElement.classList.add("held"); } notes.scrollTop = 0; arts[current].querySelector<HTMLElement>("h3")!.focus({ preventScroll: true });
   };
   const list = () => { notes.dataset.mode = "all"; arts.forEach((a) => (a.hidden = false)); from = document.activeElement as HTMLElement; notes.showModal(); document.documentElement.classList.add("held"); notes.scrollTop = 0; };
@@ -87,7 +92,7 @@ const LENGTH = 6.8 + 13 * 0.85 + 0.35 + 1.05 + 2;
   $("[data-close]").addEventListener("click", () => notes.close()); $("[data-prev]").addEventListener("click", () => show(current - 1)); $("[data-next]").addEventListener("click", () => show(current + 1));
   notes.addEventListener("keydown", (e) => { if (notes.dataset.mode !== "one") return; if (e.key === "ArrowRight") show(current + 1); if (e.key === "ArrowLeft") show(current - 1); });
   $("[data-list]").addEventListener("click", list); look.addEventListener("click", () => shown >= 0 && show(shown));
-  document.querySelectorAll<HTMLElement>("[data-go]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); scrollToTime(b.dataset.go === "0" ? 0 : WALK); }));
+  document.querySelectorAll<HTMLElement>("[data-go]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); film?.leap(); scrollToTime(b.dataset.go === "0" ? 0 : WALK); }));
 
   const start = async () => {
     try { await Promise.all(["850 40px 'Archivo Variable'", "500 20px 'Hanken Grotesk Variable'", "600 20px 'Hanken Grotesk Variable'"].map((f) => document.fonts.load(f, "Seven years 0123"))); } catch { /* the fallback font is fine */ }
@@ -124,7 +129,7 @@ const LENGTH = 6.8 + 13 * 0.85 + 0.35 + 1.05 + 2;
   .low { left: 0; right: 0; bottom: 8vh; text-align: center; padding-inline: 1.25rem; text-shadow: 0 2px 24px #1a0803, 0 0 60px #1a0803; }
   .tag { position: absolute; z-index: 1; left: clamp(1.25rem, 4vw, 4.5rem); bottom: clamp(1.25rem, 4vh, 2.5rem); display: flex; align-items: center; gap: 1.5rem; pointer-events: none; } .tag[hidden], :global(html.held) .tag { display: none; } .tag p { margin: 0; display: grid; line-height: 1.35; color: #dccbbb; } .tag strong { color: #fff; font-size: 1.25rem; } .tag button { pointer-events: auto; }
   .tag button, .bar button, .links .main { min-height: 2.875rem; padding: 0 1.25rem; border: 0; border-radius: 0.5rem; background: var(--paper); color: var(--bean); font: 650 1rem var(--sans); cursor: pointer; } .tag button:hover, .bar button:hover { background: #fff; }
-  .end { right: 2.5vw; bottom: 12vh; width: min(32vw, 32rem); } .end h2 { font-size: clamp(2.5rem, 5vw, 5.25rem); line-height: 0.92; } .end p { margin-top: 1rem; font-size: clamp(1.0625rem, 1.4vw, 1.3rem); }
+  .end { right: 2vw; bottom: 12vh; width: 30vw; } .end h2 { font-size: clamp(2.5rem, 5vw, 5.25rem); line-height: 0.92; } .end p { margin-top: 1rem; font-size: clamp(1.0625rem, 1.4vw, 1.3rem); }
   .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; } .links a { color: #fff; font-weight: 600; min-height: 2.75rem; display: inline-flex; align-items: center; text-underline-offset: 0.25em; } .links .main { color: var(--bean); text-decoration: none; }
   .load { position: absolute; right: 1.5rem; bottom: 1.25rem; margin: 0; color: #c9c0e6; }
 
@@ -135,15 +140,15 @@ const LENGTH = 6.8 + 13 * 0.85 + 0.35 + 1.05 + 2;
   .bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 0.5rem; padding: 1.25rem 0 1rem; background: var(--paper); } .bar button { background: #ecdcc0; } .bar .close { margin-left: auto; background: var(--bean); color: var(--paper); } .bar .close:hover { background: #46241c; }
   .notes article[hidden] { display: none; } .notes article p { margin: 0; } .notes h3 { font-size: clamp(2.125rem, 3.7vw, 3.75rem); line-height: 0.95; margin: 0.35rem 0 0.6rem; }
   .when { font-weight: 600; color: #8a4a1f; } .when span::before { content: ", "; } .role { font-size: 1.25rem; font-weight: 600; } .stat { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.75rem; margin-top: 1.5rem !important; font-size: 1.125rem; font-weight: 600; } .stat strong { font-size: clamp(3.5rem, 6.4vw, 6.25rem); line-height: 0.95; color: #5b34d6; letter-spacing: -0.05em; }
-  .notes ul { list-style: none; margin: 1.5rem 0; padding: 0; display: grid; gap: 0.85rem; font-size: 1.125rem; line-height: 1.5; } .notes li { text-wrap: pretty; } .notes dl { margin: 0; padding-top: 1.25rem; border-top: 1px solid #d9c5a4; display: grid; grid-template-columns: 6rem 1fr; gap: 0.6rem 1rem; } .notes dt { color: #7a5a48; } .notes dd { margin: 0; } .credit { margin-top: 1rem !important; } .credit a { color: inherit; text-underline-offset: 0.2em; }
-  .notes[data-mode="one"] :is(.all, .artist, img) { display: none; }
-  .notes[data-mode="all"] { width: 100%; padding-inline: max(1.25rem, (100vw - 72rem) / 2); } [data-mode="all"] .bar :is([data-prev], [data-next]) { display: none; } [data-mode="all"] .all { font-size: clamp(2.5rem, 6vw, 5.5rem); line-height: 0.95; margin: 1rem 0 3.5rem; } [data-mode="all"] article { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem 3.5rem; align-items: start; margin-bottom: 5rem; } [data-mode="all"] article img { width: 100%; height: auto; } [data-mode="all"] .artist > div { grid-column: 2; display: grid; gap: 1rem; } [data-mode="all"] .stat strong { font-size: 3.5rem; }
+  .notes ul { list-style: none; margin: 1.5rem 0; padding: 0; display: grid; gap: 0.85rem; font-size: 1.125rem; line-height: 1.5; } .notes li { text-wrap: pretty; } .notes dl { margin: 0; padding-top: 1.25rem; border-top: 1px solid #d9c5a4; display: grid; grid-template-columns: 6rem 1fr; gap: 0.6rem 1rem; } .notes dt { color: #7a5a48; } .notes dd { margin: 0; } .notes dd a { color: inherit; text-underline-offset: 0.2em; overflow-wrap: anywhere; } .study { display: grid; gap: 1rem; margin: 1.5rem 0; font-size: 1.125rem; line-height: 1.5; }
+  .notes[data-mode="one"] :is(.all, img) { display: none; }
+  .notes[data-mode="all"] { width: 100%; padding-inline: max(1.25rem, (100vw - 72rem) / 2); } [data-mode="all"] .bar :is([data-prev], [data-next]) { display: none; } [data-mode="all"] .all { font-size: clamp(2.5rem, 6vw, 5.5rem); line-height: 0.95; margin: 1rem 0 3.5rem; } [data-mode="all"] article { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem 3.5rem; align-items: start; margin-bottom: 5rem; } [data-mode="all"] article img { width: 100%; height: auto; } [data-mode="all"] .stat strong { font-size: 3.5rem; }
   /* No WebGL: the same words and pictures, as a normal page. */
   [data-flat].film { height: auto; } [data-flat] .stage { position: relative; height: auto; padding: 7rem 1.5rem 5rem; display: grid; gap: 3rem; } [data-flat] .cap { position: static; visibility: visible !important; opacity: 1 !important; translate: none !important; width: auto; text-align: left; max-width: 40rem; padding: 0; } [data-flat] :is(.hint, .host, .veil, .low, .bar, [data-go="gallery"], [data-list]) { display: none; } [data-flat] .notes { position: static; height: auto; padding-block: 4rem; animation: none; }
   @media (max-aspect-ratio: 9/10) {
     .top { padding-inline: 1.25rem; } .open { right: 1.25rem; width: auto; } h1 { font-size: min(20vw, 13vh); } .left, .right { bottom: 3.5vh; } .left { right: 1.25rem; } .right { left: 1.25rem; max-width: none; text-align: left; } .line { font-size: clamp(1.75rem, 8vw, 3.5rem); }
     .tag { right: 1.25rem; justify-content: space-between; } .end { left: 1.25rem; right: 1.25rem; bottom: 0; width: auto; padding-bottom: 5vh; } .end::before { content: ""; position: absolute; z-index: -1; inset: -7rem -1.25rem 0; background: linear-gradient(transparent, rgb(14 7 36 / 0.86) 45%); }
-    .notes[data-mode="one"] { inset: auto 0 0; width: 100%; height: 56dvh; padding-inline: 1.25rem; } .notes[data-mode="one"][open] { animation-name: lift; } @keyframes lift { from { transform: translateY(100%); } } [data-mode="all"] article { grid-template-columns: 1fr; margin-bottom: 3.5rem; } [data-mode="all"] .artist > div { grid-column: 1; }
+    .notes[data-mode="one"] { inset: auto 0 0; width: 100%; height: 56dvh; padding-inline: 1.25rem; } .notes[data-mode="one"][open] { animation-name: lift; } @keyframes lift { from { transform: translateY(100%); } } [data-mode="all"] article { grid-template-columns: 1fr; margin-bottom: 3.5rem; }
   }
   @media (max-aspect-ratio: 9/10) { :global(html.held) .top { display: none; } }
   @media (max-width: 420px) { .top span { gap: 0.875rem; } .top a, .top button { font-size: 0.9375rem; } }

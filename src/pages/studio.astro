@@ -1,4 +1,4 @@
 <html><body style="margin:0;background:#2a2036;display:flex;flex-wrap:wrap;gap:14px;padding:14px"><script>
-import { bake, PAINTERS } from "../lab/film/paintings";
-(window as any).ids = Object.keys(PAINTERS); for (const id of Object.keys(PAINTERS)) { const c = bake(id); c.id = id; c.style.height = "440px"; document.body.append(c); } document.body.dataset.done = "";
+import { bake, PAINTERS, paintOver } from "../lab/film/paintings";
+(window as any).paintOver = paintOver; (window as any).ids = Object.keys(PAINTERS); for (const id of Object.keys(PAINTERS)) { const c = bake(id); c.id = id; c.style.height = "440px"; document.body.append(c); } document.body.dataset.done = "";
 </script></body></html>

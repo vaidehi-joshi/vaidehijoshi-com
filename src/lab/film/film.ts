@@ -8,17 +8,14 @@ import { angleOf, EYE, H as ROOF, makeGallery, R, slotOf, slots } from "./galler
 import { disc, makeGirl } from "./girl";
 import { dust, glowTexture, makeRoom } from "./room";
 import { coffeeMaterial, dissolve, dome, steamMaterial, uSky } from "./sky";
+import { DIVE, LAND, LENGTH, MELT, RISE, STEP, WAKE, WALK } from "./timing";
 import { makeWhirl } from "./whirl";
 
-/** The film is measured in screens of scrolling. DIVE = through her eye, LAND = into the gallery, WAKE = back out of the mug. */
-export const DIVE = 4.2, LAND = 5.7, WALK = 6.8, STEP = 0.85, LAST = WALK + (slots.length - 1) * STEP, RISE = LAST + 0.35, WAKE = RISE + 1.05, LENGTH = WAKE + 2;
 export const timeOf = (work: number) => WALK + slotOf(work) * STEP;
 /** With reduced motion the film becomes a handful of stills. */
 const STILLS = [0, 2.05, 3.35, ...slots.map((_, i) => WALK + i * STEP), LENGTH];
 
-/** How long two scenes overlap while one melts into the next. */
-const MELT = 0.5;
-const clamp = (x: number) => Math.min(1, Math.max(0, x)), ramp = (x: number, a: number, b: number) => { const t = clamp((x - a) / (b - a)); return t * t * t * (t * (t * 6 - 15) + 10); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const clamp = (x: number) => Math.min(1, Math.max(0, x)), ramp = (x: number, a: number, b: number) => { const t = clamp((x - a) / (b - a)); return t * t * t * (t * (t * 6 - 15) + 10); }, /** Like ramp, with a calmer middle. */ soft = (x: number, a: number, b: number) => { const t = clamp((x - a) / (b - a)); return mix(t, t * t * (3 - 2 * t), 0.85); }, mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** Smooth curve through [time, ...values]. */
 function curve(keys: number[][]) {
   const n = keys[0].length, tan = keys.map((k, i) => { const a = keys[Math.max(0, i - 1)], b = keys[Math.min(keys.length - 1, i + 1)]; return k.map((_, j) => (i === 0 || i === keys.length - 1 ? 0 : (b[j] - a[j]) / (b[0] - a[0]))); });
@@ -30,7 +27,7 @@ function curve(keys: number[][]) {
   };
 }
 
-export interface Film { seek(t: number): void; /** Walk up to a painting, or step back with null. */ focus(work: number | null, uv?: Vector2): void; /** Which painting is under this point? */ pick(x: number, y: number): { work: number; uv: Vector2 } | null; hover(work: number): void; destroy(): void }
+export interface Film { seek(t: number): void; /** The next long seek is a jump: fade across it instead of playing the film. */ leap(): void; /** Walk up to a painting, or step back with null. */ focus(work: number | null, uv?: Vector2): void; /** Which painting is under this point? */ pick(x: number, y: number): { work: number; uv: Vector2 } | null; hover(work: number): void; destroy(): void }
 export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Record<string, string>; onFrame(t: number, slot: number, /** 0..1 while jumping far, to cover the jump. */ cut: number): void }): Film {
   const phone = innerWidth < 760, renderer = new WebGLRenderer({ antialias: phone, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
@@ -38,7 +35,7 @@ export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Re
   const cam = new PerspectiveCamera(30, 1, 0.006, 120), world = new Scene(); world.add(dome());
   const pm = new PMREMGenerator(renderer), env = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); world.environment = env;
 
-  const room = makeRoom(), girl = makeGirl(); world.add(room.root, girl.root);
+  const room = makeRoom(phone), girl = makeGirl(); world.add(room.root, girl.root);
   const coffee = new Mesh(disc(0.0408), coffeeMaterial(0.0408, 2.2)); coffee.position.y = 0.034; girl.mug.add(coffee);
   const steam = new Mesh(new PlaneGeometry(0.15, 0.3, 1, 1), steamMaterial()); world.add(steam);
   const motes = new Points(dust(90, [1.9, 1.3, 1.9], [0, 1.4, -1.1]), new PointsMaterial({ size: 0.013, map: glowTexture(), color: "#ffc58a", transparent: true, opacity: 0.6, depthWrite: false, blending: AdditiveBlending })); world.add(motes);
@@ -59,7 +56,7 @@ export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Re
   const composer = phone ? null : new EffectComposer(renderer, new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: devicePixelRatio > 1.3 ? 2 : 4 })), pass = new RenderPass(world, cam), bloom = new UnrealBloomPass(new Vector2(4, 4), 0.42, 0.5, 0.95);
   composer?.addPass(pass); composer?.addPass(bloom); composer?.addPass(new OutputPass());
 
-  let W = 1, H = 1, want = 0, now = 0, clock = 0, mx = 0, my = 0, px = 0, py = 0, raf = 0, last = 0, vel = 0, cut = 0, step = 0, near = 0, goal = 0, target = 0, aim = 0, over = -1, slot = 0;
+  let W = 1, H = 1, want = 0, now = 0, clock = 0, mx = 0, my = 0, px = 0, py = 0, raf = 0, last = 0, vel = 0, cut = 0, step = 0, near = 0, goal = 0, target = 0, aim = 0, over = -1, slot = 0, high = EYE + 0.12, hop = 0;
   const pos = new Vector3(), look = new Vector3(), up = new Vector3(), side = new Vector3(), a = new Vector3(), b = new Vector3(), eye = new Vector3(), out = new Vector3(), night = { front: new Color("#a79cff"), fill: new Color("#8d7cff"), puff: new Color("#5a45a8") }, day = { front: new Color("#ffa25e"), fill: new Color("#ffb7a0"), puff: new Color("#ffb08e") };
   /** Point in the gallery at angle g, distance r from the middle. */
   const at = (v: Vector3, g: number, r: number, y: number) => v.set(Math.sin(g) * r, y, -Math.cos(g) * r);
@@ -81,20 +78,20 @@ export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Re
       }
       uSky.uDawn.value = end ? 1 : 0; const c = end ? day : night; front.color.copy(c.front); front.intensity = end ? 3.2 : 1.5; front.position.set(end ? -0.6 : 1.6, end ? 1.9 : 3.2, 4.4); fill.color.copy(c.fill); fill.intensity = end ? 0.7 : 0.55; rim.intensity = end ? 0.8 : 2.4; world.environmentIntensity = end ? 0.34 : 0.2;
       room.lamps.forEach((l, i) => (l.intensity = [1.25, 1.5, 0.12][i] * (end ? (i ? 0.35 : 0.05) : 1))); room.lampShade.emissiveIntensity = end ? 0.12 : 1.15; room.sprites[0].visible = !end; room.puffs.forEach((p, i) => { if (i % 3) p.material.color.copy(c.puff); });
-      room.tail.rotation.z = Math.sin(clock * 1.3) * 0.06; motes.position.y = Math.sin(clock * 0.2) * 0.05; motes.rotation.y = Math.sin(clock * 0.07) * 0.08; motes.visible = z < 0.5;
+      room.ellie.tick(clock); motes.position.y = Math.sin(clock * 0.2) * 0.05; motes.rotation.y = Math.sin(clock * 0.07) * 0.08; motes.visible = z < 0.5;
       const haze = (1 - sip) * (end ? ramp(t, WAKE + 1, WAKE + 1.6) : 1 - ramp(t, 2.1, 2.5)); girl.mug.getWorldPosition(steam.position); steam.position.y += 0.19; steam.rotation.y = Math.atan2(pos.x - steam.position.x, pos.z - steam.position.z); steam.material.uniforms.uA.value = haze; steam.visible = haze > 0.02;
       coffee.material.uniforms.uT.value = clock;
     } else if (shot === "whirl") {
-      const m = t - DIVE, v = down(m), g = m * 0.8; pos.set(v[0], v[1], v[2]); look.set(v[3], v[4], v[5]); up.set(Math.sin(g), 0, -Math.cos(g)); scene = whirl; fov = tall ? 62 : 54; sway = 0.4 * ramp(m, 0, 0.4) * (1 - ramp(m, 0.6, 1.3)); cam.near = 0.05;
+      const m = (t - DIVE) * (1.5 / (LAND - DIVE)), v = down(m), g = m * 0.8; pos.set(v[0], v[1], v[2]); look.set(v[3], v[4], v[5]); up.set(Math.sin(g), 0, -Math.cos(g)); scene = whirl; fov = tall ? 62 : 54; sway = 0.4 * ramp(m, 0, 0.4) * (1 - ramp(m, 0.6, 1.3)); cam.near = 0.05;
     } else {
       scene = gallery.scene; cam.near = 0.05; const s = stroll(t), f = Math.sin((s - Math.floor(s)) * Math.PI), g = angleOf(s), lean = mix(0.13, 0.36, f * f); slot = Math.round(s);
       fov = tall ? 60 : mix(46, 50, f * f); at(pos, g - lean, tall ? 3.6 : 4.9, 1.72); at(look, g + (tall ? 0 : 0.055), R, tall ? 1.6 : 1.56); sway = 0.22;
       // Drop in through the ceiling; leave the same way.
-      const fall = 1 - ramp(t, LAND - MELT, WALK - 0.05), rise = ramp(t, RISE, WAKE); if (fall > 0) { a.set(0.6, ROOF + 1.7, 3.4); pos.lerp(a, fall); a.set(0, 0.9, 0); look.lerp(a, ramp(fall, 0.1, 0.85)); at(a, g, 1, 0); up.lerp(a, ramp(fall, 0.25, 0.95)).normalize(); fov = mix(fov, 62, fall); }
+      const fall = 1 - soft(t, LAND - MELT, WALK - 0.05), rise = ramp(t, RISE, WAKE); if (fall > 0) { a.set(0.6, ROOF + 1.7, 3.4); pos.lerp(a, fall); a.set(0, 0.9, 0); look.lerp(a, ramp(fall, 0.1, 0.85)); at(a, g, 1, 0); up.lerp(a, ramp(fall, 0.25, 0.95)).normalize(); fov = mix(fov, 62, fall); }
       if (rise > 0) { a.set(0, ROOF + 2.0, 0); pos.lerp(a, ramp(rise, 0.1, 1)); a.set(0, ROOF + 6, 0); look.lerp(a, ramp(rise, 0, 0.6)); at(a, g, -1, 0); up.lerp(a, ramp(rise, 0.05, 0.65)).normalize(); fov = mix(fov, 60, rise); }
       const n = near * near * (3 - 2 * near); if (n > 0.0005) {
         const p = gallery.pics[target], ff = 38, half = Math.tan((ff * Math.PI) / 360), d = tall ? Math.max(p.h / (2 * half * 0.4), p.w / (2 * half * (W / H) * 0.82)) : Math.max(p.h / (2 * half * 0.74), p.w / (2 * half * (W / H) * 0.47));
-        at(a, aim, R - Math.min(d, 11), EYE + 0.12); at(b, aim, R, EYE + 0.12); pos.lerp(a, n); look.lerp(b, n); fov = mix(fov, ff, n); if (tall) oy = 0.27 * n; else ox = -0.205 * n; sway = mix(sway, 0.1, n);
+        high += (p.y - high) * Math.min(1, step * 4.5 || 1); at(a, aim, R - Math.min(d, 11), high); at(b, aim, R, high); pos.lerp(a, n); look.lerp(b, n); fov = mix(fov, ff, n); if (tall) oy = 0.27 * n; else ox = -0.205 * n; sway = mix(sway, 0.1, n);
       }
       gallery.tick(clock, step, goal ? target : -1, over);
     }
@@ -122,14 +119,17 @@ export function makeFilm(host: HTMLElement, opt: { still: boolean; paintings: Re
   let slow = 0, seen = 0; const watch = (ms: number) => { if (ms > 100) return; seen++; if (ms > 21) slow++; if (seen < 45) return; const r = renderer.getPixelRatio(); if (slow > 14 && r > 0.8) { renderer.setPixelRatio(Math.max(0.8, r * 0.84)); fit(); } seen = slow = 0; };
   const move = (e: PointerEvent) => { mx = (e.clientX / innerWidth) * 2 - 1; my = 1 - (e.clientY / innerHeight) * 2; };
   // The film has weight: it eases into motion and out of it, so wheel notches blur into one move.
-  const glide = (dt: number) => { const w = 2 / 0.34, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), d = now - want, m = (vel + w * d) * dt; vel = (vel - w * m) * e; now = want + (d + m) * e; if (Math.abs(want - now) < 0.0004 && Math.abs(vel) < 0.002) { now = want; vel = 0; } };
-  const loop = (n: number) => { raf = requestAnimationFrame(loop); const dt = (step = Math.min(0.05, (n - last) / 1000 || 0)); near = Math.min(1, Math.max(0, near + (goal ? dt : -dt) / 1.05)); aim += (angleOf(slotOf(target)) - aim) * (1 - Math.exp(-dt * 4.5)); if (last) watch(n - last); last = n; clock += dt; const far = Math.abs(want - now) > 4.5; cut = Math.min(1, Math.max(0, cut + (far ? dt : -dt) / 0.3)); if (far && cut === 1) { now = want; vel = 0; } else if (!far) glide(dt); { const p = queue.shift(); if (p) renderer.initTexture(p); } px += (mx - px) * dt * 3; py += (my - py) * dt * 3; draw(); };
+  // It also has a top speed, lower on the way in and out of the gallery, so a hard flick can't skip the good part.
+  const SMOOTH = 0.45, pace = () => { const journey = (now > 2.2 && now < WALK - 0.4) || now > RISE; return (journey ? 0.95 : 1.9) * (1 + 0.45 * Math.max(0, Math.abs(want - now) - 3)); };
+  const glide = (dt: number) => { const w = 2 / SMOOTH, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), far = pace() * SMOOTH, d = Math.min(far, Math.max(-far, now - want)), aim = now - d, m = (vel + w * d) * dt; vel = (vel - w * m) * e; now = aim + (d + m) * e; if (Math.abs(want - now) < 0.0004 && Math.abs(vel) < 0.002) { now = want; vel = 0; } };
+  const loop = (n: number) => { raf = requestAnimationFrame(loop); const dt = (step = Math.min(0.05, (n - last) / 1000 || 0)); near = Math.min(1, Math.max(0, near + (goal ? dt : -dt) / 1.05)); aim += (gallery.pics[target].a - aim) * (1 - Math.exp(-dt * 4.5)); if (last) watch(n - last); last = n; clock += dt; hop = Math.max(0, hop - dt); const gap = Math.abs(want - now), far = gap > 12 || (gap > 3.5 && (hop > 0 || cut > 0)); cut = Math.min(1, Math.max(0, cut + (far ? dt : -dt) / 0.3)); if (far && cut === 1) { now = want; vel = 0; } else if (!far) glide(dt); { const p = queue.shift(); if (p) renderer.initTexture(p); } px += (mx - px) * dt * 3; py += (my - py) * dt * 3; draw(); };
   const ro = new ResizeObserver(fit); ro.observe(host); fit();
   if (!opt.still) { addEventListener("pointermove", move, { passive: true }); raf = requestAnimationFrame(loop); void heat(); } else warm = true;
   const ray = new Raycaster();
   return {
     seek(t) { want = t; if (opt.still) { const s = STILLS.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)); if (s !== now || !clock) { now = s; clock = 2; draw(); } } },
-    focus(work, uv) { if (work === null) goal = 0; else { if (near < 0.05) aim = angleOf(slotOf(work)); target = work; goal = 1; const u = gallery.pics[work].u; u.uHit.value.copy(uv ?? new Vector2(0.5, 0.5)); u.uAge.value = opt.still ? 9 : 0; } if (opt.still) { near = goal; aim = angleOf(slotOf(target)); draw(); } },
+    leap() { hop = 0.7; },
+    focus(work, uv) { if (work === null) goal = 0; else { if (near < 0.05) { aim = gallery.pics[work].a; high = gallery.pics[work].y; } target = work; goal = 1; const u = gallery.pics[work].u; u.uHit.value.copy(uv ?? new Vector2(0.5, 0.5)); u.uAge.value = opt.still ? 9 : 0; } if (opt.still) { near = goal; aim = gallery.pics[target].a; high = gallery.pics[target].y; draw(); } },
     pick(x, y) { if (now < WALK - 0.3 || now > RISE + 0.2) return null; const q = renderer.domElement.getBoundingClientRect(); ray.setFromCamera(new Vector2(((x - q.left) / q.width) * 2 - 1, 1 - ((y - q.top) / q.height) * 2), cam); const hit = ray.intersectObjects(gallery.pics.map((p) => p.mesh))[0]; return hit ? { work: hit.object.userData.work, uv: hit.uv!.clone() } : null; },
     hover(work) { over = work; },
     destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("pointermove", move); composer?.dispose(); next.dispose(); renderer.dispose(); renderer.domElement.remove(); },

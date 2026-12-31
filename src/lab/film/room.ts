@@ -1,4 +1,5 @@
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Path, PlaneGeometry, PointLight, Shape, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
+import { makeEllie } from "./ellie";
 import { box, cap, ell, sculpt, seeded, smin } from "./sdf";
 
 const std = (color: string, roughness = 0.8, more = {}) => new MeshStandardMaterial({ color, roughness, ...more });
@@ -11,21 +12,7 @@ export function glowTexture() {
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
 
-export function makeCat(cell = 0.0075) {
-  const g = new Group(), fur = new MeshPhysicalMaterial({ color: "#2a2233", roughness: 0.75, sheen: 1, sheenColor: new Color("#8f7cff"), sheenRoughness: 0.5 });
-  const body = new Mesh(sculpt((x, y, z) => {
-    let d = ell(x, y, z, [0, 0.062, 0], [0.13, 0.068, 0.075]); d = smin(d, ell(x, y, z, [-0.115, 0.105, 0.02], [0.056, 0.049, 0.05]), 0.03);
-    for (const s of [-1, 1]) { d = smin(d, cap(x, y, z, [-0.115 + s * 0.031, 0.142, 0.016], [-0.115 + s * 0.041, 0.17, 0.014], 0.014, 0.003), 0.008); d = smin(d, ell(x, y, z, [-0.115 + s * 0.022, 0.015, 0.055], [0.02, 0.014, 0.03]), 0.014); }
-    return smin(d, ell(x, y, z, [-0.115, 0.092, 0.064], [0.02, 0.013, 0.013]), 0.012);
-  }, [-0.2, -0.01, -0.1], [0.16, 0.19, 0.11], cell), fur); body.castShadow = true; g.add(body);
-  const ink = std("#e9ddff", 0.6);
-  for (const s of [-1, 1]) { const e = new Mesh(new TorusGeometry(0.0095, 0.0016, 6, 14, Math.PI), ink); e.rotation.z = Math.PI; e.position.set(-0.115 + s * 0.023, 0.112, 0.0675); g.add(e); }
-  const nose = new Mesh(new SphereGeometry(0.004, 10, 8), std("#e88f9b")); nose.position.set(-0.115, 0.099, 0.0775); g.add(nose);
-  const tail = new Mesh(new TubeGeometry(new CatmullRomCurve3([[0.1, 0.04, 0.03], [0.16, 0.0, 0.07], [0.15, -0.09, 0.09], [0.17, -0.16, 0.085]].map((p) => new Vector3(...(p as [number, number, number])))), 24, 0.013, 10), fur); g.add(tail);
-  return { root: g, tail };
-}
-
-export function makeRoom() {
+export function makeRoom(phone: boolean) {
   const root = new Group(), rnd = seeded(11), add = (m: Object3D, x = 0, y = 0, z = 0, p: Object3D = root) => { m.position.set(x, y, z); p.add(m); return m; };
   const B = (w: number, h: number, d: number, mat: MeshStandardMaterial | MeshBasicMaterial, x: number, y: number, z: number, p: Object3D = root) => { const m = new Mesh(new BoxGeometry(w, h, d), mat); m.castShadow = m.receiveShadow = true; return add(m, x, y, z, p) as Mesh; };
   const outer = std("#3a2f68", 0.85), inner = std("#4b3a78", 0.95), wood = std("#6b4430", 0.6), trim = std("#b9a9e6", 0.7), dark = std("#1d1733", 0.7);
@@ -86,7 +73,7 @@ export function makeRoom() {
   const im = new InstancedMesh(new SphereGeometry(0.014, 10, 8), lit("#ffc27a", 2.4), bulbs.length); bulbs.forEach((b, i) => { o.position.copy(b); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); root.add(im);
 
   // On the sill
-  const cat = makeCat(); cat.root.position.set(0.56, SILL, 0.045); cat.root.rotation.y = 0.12; root.add(cat.root);
+  const ellie = makeEllie("lying", phone); ellie.root.position.set(0.55, SILL, 0.02); ellie.root.rotation.y = -0.12; root.add(ellie.root);
   const pot = new Group(); add(pot, -0.56, SILL, 0.05); pot.add(new Mesh(new LatheGeometry([[0, 0], [0.045, 0], [0.06, 0.09], [0.066, 0.09], [0.066, 0.105], [0, 0.1]].map(([x, y]) => new Vector2(x, y)), 28), std("#e07a4a", 0.75)));
   const leaf = new ConeGeometry(0.016, 0.17, 5).translate(0, 0.085, 0).scale(1, 1, 0.35), leaves = new InstancedMesh(leaf, std("#5fae8c", 0.6), 22); for (let i = 0; i < 22; i++) { o.position.set(0, 0.1, 0); o.rotation.set(0, i * 2.4, 0); o.rotateX(0.15 + (i / 22) * 1.15); o.scale.setScalar(0.65 + rnd() * 0.5); o.updateMatrix(); leaves.setMatrixAt(i, o.matrix); } pot.add(leaves);
 
@@ -95,7 +82,7 @@ export function makeRoom() {
   const lampShade = shade.material as MeshStandardMaterial; const lampGlow = glow("#ff9a4a", 1.1, 0.33, -0.66, 1.2, -0.36), hall = glow("#ff9a4a", 0.9, 0.35, 0, 2.36, 0.05);
   const puffs: Sprite[] = []; for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, r = 1.5 + rnd() * 2.6, m = new Sprite(new SpriteMaterial({ map: tex, color: i % 3 ? "#5a45a8" : "#8d78e0", opacity: 0.2, transparent: true, depthWrite: false })); m.scale.set(1.6 + rnd() * 1.6, 0.8 + rnd() * 0.6, 1); add(m, Math.cos(a) * r, -0.62 - rnd() * 0.6, -1.25 + Math.sin(a) * r * 0.75); puffs.push(m); }
   const lampLight = new PointLight("#ffab5e", 1.25, 5, 1.5); add(lampLight, -0.6, 1.3, -0.42); const back = new PointLight("#ff9350", 1.5, 3.2, 1.8); add(back, 0.2, 1.85, -2.0); const screen = new PointLight("#8f7bff", 0.12, 1.4, 2); add(screen, 0.28, 0.95, -0.55);
-  return { root, tail: cat.tail, puffs, lamps: [lampLight, back, screen], sprites: [lampGlow, hall], lampShade };
+  return { root, ellie, puffs, lamps: [lampLight, back, screen], sprites: [lampGlow, hall], lampShade };
 }
 
 /** Points on a surface, for dust in the lamplight. */

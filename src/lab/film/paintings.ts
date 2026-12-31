@@ -22,17 +22,19 @@ function briefing(x: C, w: number, h: number) {
   at.forEach(([a, b], i) => { const an = Math.atan2(b - h * 0.51, a - w * 0.5), r = w * 0.052, c = [K.cream, K.coral, K.lilac, K.gold, K.cream, K.teal, K.amber, K.blue][i]; x.strokeStyle = c; x.lineWidth = 13; x.beginPath(); x.arc(a + Math.cos(an) * r * 1.1, b + Math.sin(an) * r * 1.1, r * 0.5, 0, TAU); x.stroke(); disc(x, a, b, r * 1.08, K.ink); disc(x, a, b, r, c); disc(x, a, b, r * 0.76, K.coffee); disc(x, a - r * 0.2, b - r * 0.2, r * 0.2, "#c98450"); });
   for (const [a, b, r] of [[0.5, 0.51, -0.2], [0.33, 0.35, 0.5], [0.68, 0.62, 0.3]]) { x.save(); x.translate(a * w, b * h); x.rotate(r); const s = w * 0.062; rect(x, -s, -s * 1.25, s * 2, s * 2.5, K.ink); rect(x, -s + 5, -s * 1.25 + 5, s * 2 - 10, s * 2.5 - 10, K.cream); rect(x, -s * 0.75, -s, s * 1.5, s * 0.32, K.ink); rect(x, -s * 0.75, -s * 0.5, s * 0.66, s * 0.7, K.coral); for (let i = 0; i < 5; i++) rect(x, i < 3 ? s * 0.05 : -s * 0.75, -s * 0.48 + i * s * 0.29, i < 3 ? s * 0.7 : s * 1.5, s * 0.1, "#6b6180"); x.restore(); }
 }
-/** Warhol's grid: one cat, nine angles. */
+/** Warhol's grid: one Ellie, nine angles. */
 function nine(x: C, w: number, h: number) {
-  const bg = [K.coral, K.violet, K.gold, K.teal, K.cream, K.blue, K.lilac, K.amber, K.night], fur = [K.night, K.gold, K.blue, K.cream, K.ink, K.coral, K.coffee, K.violet, K.lilac], eye = [K.gold, K.ink, K.cream, K.coral, K.amber, K.cream, K.gold, K.cream, K.coral], s = w / 3;
+  const bg = [K.coral, K.violet, K.gold, K.teal, K.cream, K.blue, K.lilac, K.amber, K.night], coat = ["#c07a3e", K.gold, K.blue, K.coral, K.coffee, K.amber, K.violet, K.night, K.lilac], ear = [K.coffee, K.coral, K.night, K.ink, K.ink, K.coffee, K.night, K.violet, K.blue], pale = [K.cream, K.cream, K.sky, K.cream, K.amber, K.cream, K.cream, K.lilac, K.cream], s = w / 3;
   for (let i = 0; i < 9; i++) {
-    const cx = (i % 3 + 0.5) * s, cy = (Math.floor(i / 3) + 0.56) * s, t = [-1, -0.45, 0.1, -0.7, 0, 0.7, -0.2, 0.5, 1][i], u = [-0.5, -0.6, -0.5, 0, 0, 0, 0.5, 0.6, 0.5][i], r = s * 0.29;
-    x.save(); x.beginPath(); x.rect(cx - s / 2, (Math.floor(i / 3)) * s, s, s); x.clip(); rect(x, cx - s / 2, Math.floor(i / 3) * s, s, s, bg[i]); x.translate(cx, cy); x.rotate(t * 0.12);
-    oval(x, 0, r * 1.75, r * 1.25, r * 1.1, fur[i]); for (const e of [-1, 1]) { const q = 1 - Math.max(0, e * t) * 0.35; poly(x, [[e * r * 0.95 * q, -r * 0.2], [e * r * 0.9 * q + t * 8, -r * 1.42], [e * r * 0.15, -r * 0.8]], fur[i]); poly(x, [[e * r * 0.82 * q, -r * 0.6], [e * r * 0.8 * q + t * 8, -r * 1.15], [e * r * 0.42, -r * 0.8]], bg[(i + 4) % 9]); }
-    oval(x, 0, 0, r * 1.08, r * 0.92, fur[i]);
-    for (const e of [-1, 1]) { const ex = e * r * 0.43 + t * r * 0.3, q = 1 - Math.max(0, e * t) * 0.35; oval(x, ex, u * r * 0.25 - r * 0.05, r * 0.235 * q, r * 0.27, eye[i]); oval(x, ex + t * 5, u * r * 0.3 - r * 0.05, r * 0.075, r * 0.21, fur[i] === K.ink ? "#000" : K.ink); }
-    const nx = t * r * 0.42, ny = r * 0.32 + u * r * 0.25; poly(x, [[nx - r * 0.1, ny], [nx + r * 0.1, ny], [nx, ny + r * 0.12]], bg[i]); line(x, [[nx - r * 0.2, ny + r * 0.27], [nx, ny + r * 0.14], [nx + r * 0.2, ny + r * 0.27]], 5, bg[i]);
-    for (const e of [-1, 1]) for (const k of [-1, 0, 1]) line(x, [[nx + e * r * 0.35, ny + k * r * 0.07], [nx + e * r * 1.15, ny + k * r * 0.24 - 4]], 3, eye[i]); x.restore();
+    const row = Math.floor(i / 3), cx = (i % 3 + 0.5) * s, cy = (row + 0.47) * s, t = [-1, -0.45, 0.1, -0.7, 0, 0.7, -0.2, 0.5, 1][i], u = [-0.5, -0.6, -0.5, 0, 0, 0, 0.5, 0.6, 0.5][i], r = s * 0.29, dx = t * r * 0.26, dy = u * r * 0.2;
+    x.save(); x.beginPath(); x.rect(cx - s / 2, row * s, s, s); x.clip(); rect(x, cx - s / 2, row * s, s, s, bg[i]); x.translate(cx, cy); x.rotate(t * 0.14);
+    oval(x, 0, r * 1.9, r * 1.15, r * 1.15, pale[i]); // white chest
+    oval(x, 0, 0, r * 1.02, r * 0.94, coat[i]);
+    for (const e of [-1, 1]) { const q = 1 - Math.max(0, e * t) * 0.3; oval(x, e * r * 1.0 * q, r * 0.22, r * 0.34, r * 0.82, ear[i], -e * 0.2); for (const k of [-1, 0, 1]) line(x, [[e * r * (1.0 + k * 0.13) * q, -r * 0.1], [e * r * (1.06 + k * 0.16) * q, r * 1.02]], 5, coat[i]); }
+    oval(x, dx * 0.6, -r * 0.62, r * 0.085, r * 0.2, pale[i]); // the spot on her forehead
+    oval(x, dx * 1.5, r * 0.42 + dy, r * 0.46, r * 0.36, pale[i]);
+    for (const e of [-1, 1]) { const ex = e * r * 0.42 + dx, q = 1 - Math.max(0, e * t) * 0.25, ey = r * 0.0 + dy; oval(x, ex, ey, r * 0.2 * q, r * 0.2, ear[i] === K.violet || ear[i] === K.blue ? K.night : ear[i]); oval(x, ex + t * 3, ey, r * 0.15 * q, r * 0.16, K.ink); disc(x, ex + r * 0.05, ey - r * 0.06, r * 0.05, "#fff"); line(x, [[ex - r * 0.13, ey - r * 0.33 + e * 3], [ex + r * 0.13, ey - r * 0.33 - e * 3]], 7, ear[i]); }
+    const nx = dx * 1.8, ny = r * 0.24 + dy * 1.2; oval(x, nx, ny, r * 0.16, r * 0.115, K.coffee); line(x, [[nx, ny + r * 0.1], [nx, ny + r * 0.27]], 5, K.coffee); line(x, [[nx - r * 0.22, ny + r * 0.34], [nx, ny + r * 0.27], [nx + r * 0.22, ny + r * 0.34]], 6, K.coffee); x.restore();
   }
 }
 /** Matisse's scissors, cutting an engineer out of the process. */
@@ -111,7 +113,7 @@ function garage(x: C, w: number, h: number) {
   rect(x, w * 0.275, h * 0.42, w * 0.38, h * 0.34, K.gold); rect(x, w * 0.3, h * 0.57, w * 0.12, h * 0.17, "#c9702f"); rect(x, w * 0.33, h * 0.52, w * 0.07, h * 0.06, K.coral); poly(x, [[w * 0.46, h * 0.745], [w * 0.465, h * 0.66], [w * 0.5, h * 0.6], [w * 0.59, h * 0.6], [w * 0.63, h * 0.665], [w * 0.64, h * 0.745]], K.blue); rect(x, w * 0.5, h * 0.62, w * 0.09, h * 0.045, "#cfe5ff"); disc(x, w * 0.485, h * 0.7, 12, "#fff6cf"); disc(x, w * 0.617, h * 0.7, 12, "#fff6cf"); disc(x, w * 0.5, h * 0.745, 19, K.ink); disc(x, w * 0.6, h * 0.745, 19, K.ink);
   for (let i = 0; i < 3; i++) { rect(x, w * 0.275, h * (0.42 + i * 0.05), w * 0.38, h * 0.046, i % 2 ? "#e9ddfa" : "#f4ecff"); for (let k = 0; k < 4; k++) rect(x, w * (0.288 + k * 0.093), h * (0.429 + i * 0.05), w * 0.075, h * 0.026, "#cdbcec"); } poly(x, [[w * 0.275, h * 0.76], [w * 0.655, h * 0.76], [w * 0.87, h], [w * 0.1, h]], K.amber); poly(x, [[w * 0.33, h * 0.76], [w * 0.6, h * 0.76], [w * 0.72, h], [w * 0.22, h]], K.gold);
   rect(x, w * 0.715, h * 0.45, w * 0.06, h * 0.11, "#ffdf8a"); rect(x, w * 0.743, h * 0.45, 7, h * 0.11, "#5a3b98"); for (let i = 1; i < 4; i++) { x.strokeStyle = [K.coral, K.amber, K.gold][i - 1]; x.lineWidth = 12; x.beginPath(); x.arc(w * 0.5, h * 0.1, w * 0.032 * i, -Math.PI * 0.78, -Math.PI * 0.22); x.stroke(); }
-  x.save(); x.translate(w * 0.79, h * 0.87); const s = h * 0.045; oval(x, 0, 0, s, s * 1.3, K.ink); disc(x, 0, -s * 1.6, s * 0.72, K.ink); for (const e of [-1, 1]) poly(x, [[e * s * 0.7, -s * 1.7], [e * s * 0.58, -s * 2.75], [e * s * 0.05, -s * 2.15]], K.ink); line(x, [[s * 0.8, s], [s * 1.7, s * 0.8], [s * 1.8, -s * 0.2]], 13, K.ink); x.restore();
+  x.save(); x.translate(w * 0.79, h * 0.87); const s = h * 0.045; oval(x, 0, 0, s, s * 1.3, K.ink); disc(x, 0, -s * 1.6, s * 0.72, K.ink); for (const e of [-1, 1]) oval(x, e * s * 0.68, -s * 1.45, s * 0.26, s * 0.62, K.ink, -e * 0.25); line(x, [[s * 0.8, s], [s * 1.7, s * 0.8], [s * 1.8, -s * 0.2]], 13, K.ink); x.restore();
 }
 
 export const PAINTERS: Record<string, { size: [number, number]; draw: (x: C, w: number, h: number, rnd: () => number) => void; detail?: number }> = {
