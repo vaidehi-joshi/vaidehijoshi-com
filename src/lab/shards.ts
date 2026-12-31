@@ -1,15 +1,16 @@
 import {
-  AdditiveBlending, BoxGeometry, CanvasTexture, Color, DirectionalLight, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh,
+  AdditiveBlending, BoxGeometry, CanvasTexture, Color, DirectionalLight, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, 
   MeshStandardMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, PointLight, Quaternion, Scene,
   ShadowMaterial, Sprite, SpriteMaterial, Vector3,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { makeRenderer, run, trackPointer, type Ctx, type Option } from "./shared";
 
+export type Mode = "full" | "partial";
 export type Subject = "android" | "core" | "knot";
 export interface ShardScene extends Option {
-  show(s: Subject): void;
-  /** Main accent, and the second light on the far side. */
+  /** "full" shatters everything; "partial" breaks one area open and leaves the rest standing. */
+  mode(m: Mode): void;
   tint(hex: string, second: string): void;
   hit(clientX: number, clientY: number): void;
 }
@@ -69,22 +70,15 @@ const fields: Record<Subject, { f: Field; box: Vec }> = {
   },
 };
 
-interface Cloud {
-  home: Float32Array; rot: Float32Array; heat: Float32Array;
-  /** Which solid chunk each plate belongs to, and how close it is to a crack (1 = on it). */
-  chunk: Uint8Array; crack: Float32Array;
-  /** Chunk centres and the direction each one breaks away in. */
-  mid: Float32Array; out: Float32Array;
-}
-const CHUNKS = 44;
+interface Cloud { home: Float32Array; rot: Float32Array; heat: Float32Array }
 /** Scatters n evenly spaced plates over the surface, each lying flat against it. */
 function sample(s: Subject, n: number): Cloud {
   const { f, box } = fields[s];
   const home = new Float32Array(n * 3), rot = new Float32Array(n * 4), heat = new Float32Array(n);
   const q = new Quaternion(), spin = new Quaternion(), fwd = new Vector3(0, 0, 1), nv = new Vector3();
-  const grid = new Map<number, number[]>(), cell = 0.07;
+  const grid = new Map<number, number[]>(), cell = 0.15, wide = Math.sqrt(8500 / n);
   const key = (x: number, y: number, z: number) => (Math.floor(x / cell) + 64) * 16384 + (Math.floor(y / cell) + 64) * 128 + Math.floor(z / cell) + 64;
-  let count = 0, gap = s === "knot" ? 0.062 : 0.06;
+  let count = 0, gap = 0.061 * wide;
   for (let tries = 0; count < n && tries < n * 14; tries++) {
     if (tries && tries % (n * 2) === 0) gap *= 0.8;
     let x = (Math.random() * 2 - 1) * box[0], y = (Math.random() * 2 - 1) * box[1], z = (Math.random() * 2 - 1) * box[2];
@@ -110,43 +104,11 @@ function sample(s: Subject, n: number): Cloud {
     const j = Math.floor(Math.random() * count);
     home.copyWithin(i * 3, j * 3, j * 3 + 3); rot.copyWithin(i * 4, j * 4, j * 4 + 4); heat[i] = heat[j];
   }
-  // Put plates in bottom-to-top, round-the-axis order, so one shape flows into the next without crossing.
-  const order = [...Array(n).keys()].map((i) => ({ i, k: Math.floor((home[i * 3 + 1] + 3) * 7) * 10 + Math.atan2(home[i * 3 + 2], home[i * 3]) })).sort((a, b) => a.k - b.k);
-  const h2 = new Float32Array(n * 3), r2 = new Float32Array(n * 4), t2 = new Float32Array(n);
-  order.forEach(({ i }, j) => { h2.set(home.subarray(i * 3, i * 3 + 3), j * 3); r2.set(rot.subarray(i * 4, i * 4 + 4), j * 4); t2[j] = heat[i]; });
-
-  // Split the surface into chunks around evenly spread seeds.
-  const near = new Float32Array(n).fill(1e9), seeds: number[] = [];
-  let far = Math.floor(n * 0.6);
-  for (let c = 0; c < CHUNKS; c++) {
-    seeds.push(far); let best = -1;
-    for (let i = 0; i < n; i++) {
-      const d = Math.hypot(h2[i * 3] - h2[seeds[c] * 3], h2[i * 3 + 1] - h2[seeds[c] * 3 + 1], h2[i * 3 + 2] - h2[seeds[c] * 3 + 2]);
-      near[i] = Math.min(near[i], d); if (near[i] > best) { best = near[i]; far = i; }
-    }
-  }
-  const chunk = new Uint8Array(n), crack = new Float32Array(n), mid = new Float32Array(CHUNKS * 3), out = new Float32Array(CHUNKS * 3), size = new Float32Array(CHUNKS);
-  for (let i = 0; i < n; i++) {
-    const x = h2[i * 3], y = h2[i * 3 + 1], z = h2[i * 3 + 2];
-    const wob = 0.05 * Math.sin(x * 9 + y * 5) + 0.05 * Math.sin(y * 11 - z * 8); // jagged, not straight, cracks
-    let a = 1e9, b = 1e9, at = 0;
-    for (let c = 0; c < CHUNKS; c++) {
-      const q = seeds[c] * 3, d = Math.hypot(h2[q] - x, h2[q + 1] - y, h2[q + 2] - z) + wob * (c % 2 ? 1 : -1);
-      if (d < a) { b = a; a = d; at = c; } else if (d < b) b = d;
-    }
-    chunk[i] = at; crack[i] = Math.max(0, 1 - (b - a) / 0.05); size[at]++;
-    mid[at * 3] += x; mid[at * 3 + 1] += y; mid[at * 3 + 2] += z;
-  }
-  for (let c = 0; c < CHUNKS; c++) {
-    const q = c * 3; for (let k = 0; k < 3; k++) mid[q + k] /= size[c] || 1;
-    const l = Math.hypot(mid[q], mid[q + 1] * 0.75, mid[q + 2]) || 1;
-    out[q] = mid[q] / l; out[q + 1] = (mid[q + 1] * 0.75) / l; out[q + 2] = mid[q + 2] / l;
-  }
-  return { home: h2, rot: r2, heat: t2, chunk, crack, mid, out };
+  return { home, rot, heat };
 }
 
 export default function shards({ host, still, say, onSubject }: Ctx & { onSubject(s: Subject): void }): ShardScene {
-  const phone = host.clientWidth < 720, N = phone ? 4200 : 8500;
+  const phone = host.clientWidth < 720, N = phone ? 1900 : 2800;
   const renderer = makeRenderer(host, phone ? 1.75 : 2);
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = !phone; renderer.shadowMap.type = PCFShadowMap;
@@ -189,135 +151,99 @@ export default function shards({ host, still, say, onSubject }: Ctx & { onSubjec
   root.add(mesh);
 
   const cache = new Map<Subject, Cloud>();
-  const cloud = (k: Subject) => cache.get(k) ?? cache.set(k, sample(k, N)).get(k)!;
+  const cloud = (s: Subject) => cache.get(s) ?? cache.set(s, sample(s, N)).get(s)!;
   let subject: Subject = "android", target = cloud(subject);
-  const pos = target.home.slice(), rot = target.rot.slice(), hot = new Float32Array(N), size = new Float32Array(N * 3);
-  const c = new Color(), plate = phone ? 1.4 : 1;
+  const pos = target.home.slice(), vel = new Float32Array(N * 3), rot = target.rot.slice(), spin = new Float32Array(N * 3);
+  const loose = new Float32Array(N), hot = new Float32Array(N), glowy = new Float32Array(N).map(() => Math.random() ** 2.5 * 1.3), size = new Float32Array(N * 3);
+  const c = new Color();
+  const plate = Math.sqrt(8500 / N) * 1.04;
   for (let i = 0; i < N; i++) {
     const big = 0.066 + Math.random() ** 3 * 0.05;
-    size.set([big * (0.8 + Math.random() * 0.7) * plate, big * (0.8 + Math.random() * 0.5) * plate, 0.02 + Math.random() ** 2 * 0.075], i * 3);
+    size.set([big * (0.8 + Math.random() * 0.7) * plate, big * (0.8 + Math.random() * 0.5) * plate, 0.04 + Math.random() ** 2 * 0.1], i * 3);
     c.setHSL(0.7, 0.1, 0.1 + Math.random() ** 2.2 * 0.42); mesh.setColorAt(i, c);
   }
 
-  // Each chunk moves as one solid piece: an offset and a turn about its own centre.
-  const parts = Array.from({ length: CHUNKS }, (_, i) => ({
-    off: new Vector3(), vel: new Vector3(), turn: new Quaternion(), spin: new Vector3(), hold: 0, away: false, flash: 0,
-    axis: new Vector3(Math.sin(i * 7.1), Math.cos(i * 4.3), Math.sin(i * 2.7 + 1)).normalize(), reach: 0.72 + ((i * 0.618) % 1) * 0.4,
-  }));
-  const still0 = new Quaternion(), dq = new Quaternion(), v = new Vector3(), pq = new Quaternion();
-
-  // The break: charge (cracks light up), hang (chunks drift in slow motion), weave (plates spiral into the next shape).
-  type Phase = "idle" | "charge" | "hang" | "weave";
-  const CHARGE = 0.5, HANG = 1.45, WAVE = 1.15, FLIGHT = 0.75;
-  let phase: Phase = "idle", t = 0, next: Subject = subject, reach = 1, clock = 0, pulse = 0, charge = 0;
-  const fromPos = new Float32Array(N * 3), fromRot = new Float32Array(N * 4), landed = new Uint8Array(N);
-
-  function pose(squeeze: number) {
-    const { home, rot: hr, chunk, mid } = target;
-    for (let i = 0; i < N; i++) {
-      const a = i * 3, b = i * 4, k = chunk[i], p = parts[k], m = k * 3;
-      v.set(home[a] - mid[m], home[a + 1] - mid[m + 1], home[a + 2] - mid[m + 2]).applyQuaternion(p.turn);
-      pos[a] = (v.x + mid[m]) * squeeze + p.off.x; pos[a + 1] = (v.y + mid[m + 1]) * squeeze + p.off.y; pos[a + 2] = (v.z + mid[m + 2]) * squeeze + p.off.z;
-      pq.set(hr[b], hr[b + 1], hr[b + 2], hr[b + 3]).premultiply(p.turn);
-      rot[b] = pq.x; rot[b + 1] = pq.y; rot[b + 2] = pq.z; rot[b + 3] = pq.w;
-    }
-  }
-  function startWeave() {
-    fromPos.set(pos); fromRot.set(rot); landed.fill(0);
-    subject = next; target = cloud(next); onSubject(next);
-    for (const p of parts) { p.off.set(0, 0, 0); p.vel.set(0, 0, 0); p.turn.identity(); p.spin.set(0, 0, 0); p.hold = 0; p.away = false; p.flash = 0; }
-    phase = "weave"; t = 0;
-  }
-  function weave() {
-    const { home, rot: hr } = target;
-    for (let i = 0; i < N; i++) {
-      const a = i * 3, b = i * 4, raw = Math.min(1, Math.max(0, (t - (i / N) * WAVE) / FLIGHT));
-      const e = raw < 0.5 ? 4 * raw ** 3 : 1 - (-2 * raw + 2) ** 3 / 2, arc = Math.sin(Math.PI * e);
-      const a0 = Math.atan2(fromPos[a + 2], fromPos[a]), a1 = Math.atan2(home[a + 2], home[a]);
-      let da = a1 - a0; da -= Math.round(da / (Math.PI * 2)) * Math.PI * 2;
-      // Everything turns the same way round, which is what makes it read as one motion.
-      const ang = a0 + da * e + (1 - Math.cos(Math.PI * 2 * e)) * 0.42;
-      const r0 = Math.hypot(fromPos[a], fromPos[a + 2]), r1 = Math.hypot(home[a], home[a + 2]), rad = r0 + (r1 - r0) * e + arc * 0.22;
-      pos[a] = Math.cos(ang) * rad; pos[a + 2] = Math.sin(ang) * rad; pos[a + 1] = fromPos[a + 1] + (home[a + 1] - fromPos[a + 1]) * e;
-      const s = fromRot[b] * hr[b] + fromRot[b + 1] * hr[b + 1] + fromRot[b + 2] * hr[b + 2] + fromRot[b + 3] * hr[b + 3] < 0 ? -1 : 1;
-      let l = 0; for (let j = 0; j < 4; j++) { rot[b + j] = fromRot[b + j] * s * (1 - e) + hr[b + j] * e; l += rot[b + j] ** 2; }
-      l = 1 / Math.sqrt(l || 1); for (let j = 0; j < 4; j++) rot[b + j] *= l;
-      if (raw > 0.93 && !landed[i]) { landed[i] = 1; hot[i] = 0.55 + ((i * 0.618) % 1) * 0.5; }
-    }
-    if (t > WAVE + FLIGHT) { phase = "idle"; t = 0; pos.set(home); rot.set(hr); pulse = 0.55; }
-  }
-
   const ptr = trackPointer(host), inv = new Matrix4(), ro = new Vector3(), rd = new Vector3(), prev = new Vector3(), cur = new Vector3(), sweep = new Vector3();
+  let moved = false, pulse = 0, clock = 0, mode: Mode = "full", spot = 0, queued: Subject | null = null, queuedAt = 0;
   const rayAt = (nx: number, ny: number) => {
     root.updateMatrixWorld(); inv.copy(root.matrixWorld).invert();
-    ro.copy(cam.position).applyMatrix4(inv); rd.set(nx, ny, 0.5).unproject(cam).applyMatrix4(inv).sub(ro).normalize();
+    ro.copy(cam.position).applyMatrix4(inv);
+    rd.set(nx, ny, 0.5).unproject(cam).applyMatrix4(inv).sub(ro).normalize();
   };
-  /** Pops one chunk out along its own direction. */
-  function knock(k: number, power: number, push?: Vector3) {
-    const p = parts[k], m = k * 3;
-    p.vel.set(target.out[m], target.out[m + 1], target.out[m + 2]).multiplyScalar(power);
-    if (push) p.vel.addScaledVector(push, 0.22);
-    p.spin.copy(p.axis).multiplyScalar(power * 0.34); p.hold = 0.55; p.away = true; p.flash = 1;
-  }
-  function loose(dt: number) {
-    if (ptr.state.inside && sweep.length() > 2.2) {
-      const { mid, out } = target;
-      for (let k = 0; k < CHUNKS; k++) {
-        const m = k * 3; if (parts[k].away) continue;
-        if (out[m] * rd.x + out[m + 1] * rd.y + out[m + 2] * rd.z > 0.05) continue; // far side
-        const ox = mid[m] - ro.x, oy = mid[m + 1] - ro.y, oz = mid[m + 2] - ro.z, al = ox * rd.x + oy * rd.y + oz * rd.z;
-        if (ox * ox + oy * oy + oz * oz - al * al < 0.15) knock(k, 2.6 + Math.min(sweep.length(), 10) * 0.18, sweep);
-      }
+  /** Throws everything near a point outward. */
+  function blast(px: number, py: number, pz: number, radius: number, power: number, hold: number) {
+    for (let i = 0; i < N; i++) {
+      const a = i * 3, dx = pos[a] - px, dy = pos[a + 1] - py, dz = pos[a + 2] - pz, d = Math.hypot(dx, dy, dz) || 0.01;
+      if (d > radius) continue;
+      const f = power * (1 - (d / radius) * 0.65) * (0.35 + Math.random() * 1.15);
+      vel[a] += (dx / d) * f; vel[a + 1] += (dy / d) * f + f * 0.22; vel[a + 2] += (dz / d) * f;
+      for (let k = 0; k < 3; k++) spin[a + k] += (Math.random() - 0.5) * f * 5;
+      loose[i] = Math.max(loose[i], hold * (0.6 + Math.random() * 0.8)); hot[i] = 1;
     }
-    for (const p of parts) {
-      if (!p.away) continue;
-      p.hold -= dt;
-      if (p.hold > 0) { p.vel.multiplyScalar(Math.exp(-dt * 3.6)); p.spin.multiplyScalar(Math.exp(-dt * 1.6)); }
-      else {
-        p.vel.addScaledVector(p.off, -95 * dt).multiplyScalar(Math.exp(-dt * 15)); p.spin.multiplyScalar(Math.exp(-dt * 9));
-        p.turn.slerp(still0, 1 - Math.exp(-dt * 8));
-        if (p.off.length() < 0.012) { p.off.set(0, 0, 0); p.vel.set(0, 0, 0); p.spin.set(0, 0, 0); p.turn.identity(); p.away = false; p.flash = 0.9; }
-      }
-      p.off.addScaledVector(p.vel, dt);
-      const w = p.spin.length() * dt; if (w > 1e-5) p.turn.premultiply(dq.setFromAxisAngle(v.copy(p.spin).normalize(), w));
-    }
+    pulse = 1;
   }
+
   function step(dt: number) {
-    t += dt; charge *= Math.exp(-dt * 2.4);
-    if (phase === "idle") { loose(dt); pose(1); }
-    else if (phase === "charge") {
-      const e = Math.min(1, t / CHARGE); charge = e * e;
-      for (const p of parts) { p.off.multiplyScalar(Math.exp(-dt * 12)); p.turn.slerp(still0, 1 - Math.exp(-dt * 12)); }
-      pose(1 - 0.055 * e * e);
-      if (e >= 1) { phase = "hang"; t = 0; pulse = 1; charge = 1.2; }
-    } else if (phase === "hang") {
-      // Fast off the mark, then almost stopped: the slow-motion beat.
-      const spread = (1 - Math.exp(-t * 7.5)) * 0.88 + t * 0.09;
-      parts.forEach((p, k) => {
-        const m = k * 3; p.off.set(target.out[m], target.out[m + 1], target.out[m + 2]).multiplyScalar(spread * p.reach * reach);
-        p.turn.setFromAxisAngle(p.axis, spread * 0.42 + t * 0.06); p.away = false;
-      });
-      pose(1);
-      if (t > HANG * (reach < 1 ? 0.3 : 1)) startWeave();
-    } else weave();
-    for (let i = 0; i < N; i++) hot[i] *= Math.exp(-dt * (phase === "weave" ? 6.5 : 3.1));
-    for (const p of parts) p.flash *= Math.exp(-dt * 2.6);
+    const { home, rot: hr } = target;
+    const speed = sweep.length(), floorY = FLOOR;
+    // root only turns, never moves, so the floor test needs just the vertical part of its rotation.
+    const e = root.matrixWorld.elements, ux = e[1], uy = e[5], uz = e[9];
+    const g = 9.5;
+    for (let i = 0; i < N; i++) {
+      const a = i * 3, b = i * 4;
+      if (moved) { // the cursor is a solid ball pushed through the scene
+        const ox = pos[a] - ro.x, oy = pos[a + 1] - ro.y, oz = pos[a + 2] - ro.z, along = ox * rd.x + oy * rd.y + oz * rd.z;
+        const qx = ox - rd.x * along, qy = oy - rd.y * along, qz = oz - rd.z * along, d2 = qx * qx + qy * qy + qz * qz;
+        const front = along - ro.length() < 0.25;
+        if (d2 < 0.16 && speed > 0.35 && front) {
+          const d = Math.sqrt(d2) || 0.01, f = (1 - d / 0.4) * Math.min(speed, 9);
+          vel[a] += (qx / d) * f * 0.35 + sweep.x * 0.2 * (0.3 + Math.random()); vel[a + 1] += (qy / d) * f * 0.35 + sweep.y * 0.2 * (0.3 + Math.random());
+          vel[a + 2] += (qz / d) * f * 0.35 + sweep.z * 0.2 - rd.z * f * 0.25 * Math.random();
+          for (let k = 0; k < 3; k++) spin[a + k] += (Math.random() - 0.5) * f * 3;
+          loose[i] = Math.max(loose[i], 0.7 + Math.random() * 1.1); hot[i] = Math.min(1, hot[i] + 0.55);
+        }
+      }
+      if (loose[i] > 0) {
+        loose[i] -= dt;
+        vel[a] -= ux * g * dt; vel[a + 1] -= uy * g * dt; vel[a + 2] -= uz * g * dt;
+        const drag = Math.exp(-dt * 0.55); vel[a] *= drag; vel[a + 1] *= drag; vel[a + 2] *= drag;
+        const h = pos[a] * ux + pos[a + 1] * uy + pos[a + 2] * uz;
+        const vn = vel[a] * ux + vel[a + 1] * uy + vel[a + 2] * uz;
+        if (h < floorY && vn < 0) {
+          const j = -vn * 1.42; vel[a] = (vel[a] + ux * j) * 0.72; vel[a + 1] = (vel[a + 1] + uy * j) * 0.72; vel[a + 2] = (vel[a + 2] + uz * j) * 0.72;
+          const lift = floorY - h; pos[a] += ux * lift; pos[a + 1] += uy * lift; pos[a + 2] += uz * lift;
+          spin[a] *= 0.6; spin[a + 1] *= 0.6; spin[a + 2] *= 0.6;
+        }
+      } else { // magnet: pull back into place
+        const k = 34, damp = Math.exp(-dt * 7.5);
+        const hx = home[a] - pos[a], hy = home[a + 1] - pos[a + 1], hz = home[a + 2] - pos[a + 2];
+        vel[a] = (vel[a] + hx * k * dt) * damp; vel[a + 1] = (vel[a + 1] + hy * k * dt) * damp; vel[a + 2] = (vel[a + 2] + hz * k * dt) * damp;
+        const sd = Math.exp(-dt * 6); spin[a] *= sd; spin[a + 1] *= sd; spin[a + 2] *= sd;
+        const s = rot[b] * hr[b] + rot[b + 1] * hr[b + 1] + rot[b + 2] * hr[b + 2] + rot[b + 3] * hr[b + 3] < 0 ? -1 : 1, t = 1 - Math.exp(-dt * 5);
+        for (let j = 0; j < 4; j++) rot[b + j] += (hr[b + j] * s - rot[b + j]) * t;
+      }
+      pos[a] += vel[a] * dt; pos[a + 1] += vel[a + 1] * dt; pos[a + 2] += vel[a + 2] * dt;
+      const wx = spin[a] * dt * 0.5, wy = spin[a + 1] * dt * 0.5, wz = spin[a + 2] * dt * 0.5;
+      const x = rot[b], y = rot[b + 1], z = rot[b + 2], w = rot[b + 3];
+      rot[b] = x + wx * w + wy * z - wz * y; rot[b + 1] = y + wy * w + wz * x - wx * z; rot[b + 2] = z + wz * w + wx * y - wy * x; rot[b + 3] = w - wx * x - wy * y - wz * z;
+      const l = 1 / (Math.hypot(rot[b], rot[b + 1], rot[b + 2], rot[b + 3]) || 1); rot[b] *= l; rot[b + 1] *= l; rot[b + 2] *= l; rot[b + 3] *= l;
+      hot[i] *= Math.exp(-dt * 1.15);
+    }
   }
   function write() {
-    const m = mesh.instanceMatrix.array as Float32Array, ha = heatAttr.array as Float32Array, beat = 0.8 + 0.2 * Math.sin(clock * 2.1);
-    const { chunk, crack, heat } = target, woven = phase === "weave";
+    const m = mesh.instanceMatrix.array as Float32Array, ha = heatAttr.array as Float32Array, beat = 0.78 + 0.22 * Math.sin(clock * 2.1);
     for (let i = 0; i < N; i++) {
       const a = i * 3, b = i * 4, o = i * 16, x = rot[b], y = rot[b + 1], z = rot[b + 2], w = rot[b + 3], sx = size[a], sy = size[a + 1], sz = size[a + 2];
       m[o] = (1 - 2 * (y * y + z * z)) * sx; m[o + 1] = 2 * (x * y + w * z) * sx; m[o + 2] = 2 * (x * z - w * y) * sx;
       m[o + 4] = 2 * (x * y - w * z) * sy; m[o + 5] = (1 - 2 * (x * x + z * z)) * sy; m[o + 6] = 2 * (y * z + w * x) * sy;
       m[o + 8] = 2 * (x * z + w * y) * sz; m[o + 9] = 2 * (y * z - w * x) * sz; m[o + 10] = (1 - 2 * (x * x + y * y)) * sz;
       m[o + 12] = pos[a]; m[o + 13] = pos[a + 1]; m[o + 14] = pos[a + 2]; m[o + 15] = 1;
-      const edge = woven ? 0 : crack[i] * Math.max(charge, parts[chunk[i]].flash);
-      ha[i] = Math.max(hot[i], edge, woven && !landed[i] ? 0 : heat[i] * beat);
+      ha[i] = Math.max(hot[i] * hot[i] * hot[i] * glowy[i], target.heat[i] * beat);
     }
     mesh.instanceMatrix.needsUpdate = true; heatAttr.needsUpdate = true;
   }
 
+  const setSubject = (s: Subject) => { subject = s; target = cloud(s); onSubject(s); };
   const stop = run(renderer, host, still, (w, h) => {
     cam.aspect = w / h;
     const dist = Math.max(12.6, 8.6 / cam.aspect);
@@ -327,53 +253,61 @@ export default function shards({ host, still, say, onSubject }: Ctx & { onSubjec
     const { p, inside } = ptr.state, k = still ? 1 : 1 - Math.exp(-dt * 2.6);
     const ry = inside && !phone ? p.x * 0.6 : Math.sin(clock * 0.45) * 0.5, rx = inside && !phone ? -p.y * 0.16 : 0;
     root.rotation.y += ((still ? -0.45 : ry) - root.rotation.y) * k; root.rotation.x += (rx - root.rotation.x) * k;
+    if (subject !== "android" && !still) root.rotation.z += (Math.sin(clock * 0.3) * 0.12 - root.rotation.z) * k; else root.rotation.z *= 1 - k;
     if (dt > 0) {
-      rayAt(p.x, p.y); cur.copy(rd).multiplyScalar(ro.length()).add(ro);
+      moved = inside; rayAt(p.x, p.y);
+      const t = ro.length(); cur.copy(rd).multiplyScalar(t).add(ro);
       if (inside && prev.lengthSq() > 0) sweep.subVectors(cur, prev).divideScalar(dt).clampLength(0, 14); else sweep.set(0, 0, 0);
-      prev.copy(cur); step(dt);
+      prev.copy(cur);
+      if (queued && clock > queuedAt) { setSubject(queued); queued = null; }
+      step(dt);
     }
     write();
-    pulse *= Math.exp(-dt * (phase === "hang" ? 0.9 : 2.2));
-    inner.intensity = 8 + charge * 16 + pulse * 75;
-    glow.scale.setScalar(2.4 + charge * 1.2 + pulse * 5.5); glow.material.opacity = 0.8;
+    pulse *= Math.exp(-dt * 1.7);
+    inner.intensity = 8 + pulse * 60;
+    glow.scale.setScalar(2.4 + pulse * 7); glow.material.opacity = 0.85;
     renderer.render(scene, cam);
   });
 
   const order: Subject[] = ["android", "core", "knot"];
   const lines: Record<Subject, string> = { core: "Fixed. It came back different.", knot: "Refactored it. Nobody understands it now.", android: "Rolled back. All good." };
-  const settle = (s: Subject) => { subject = next = s; target = cloud(s); onSubject(s); pos.set(target.home); rot.set(target.rot); write(); renderer.render(scene, cam); };
-  if (!still) { // Assemble on arrival.
-    for (let i = 0; i < N; i++) { pos[i * 3] *= 2.6; pos[i * 3 + 1] = pos[i * 3 + 1] * 1.5 - 0.4; pos[i * 3 + 2] *= 2.6; }
-    startWeave();
-  }
+  const settle = () => { pos.set(target.home); rot.set(target.rot); write(); renderer.render(scene, cam); };
+  // Partial breaks move around the head: brow, jaw, then the other side.
+  const spots: { at: Vec; line: string }[] = [
+    { at: [0.72, 0.72, 0.72], line: "Just a scratch." },
+    { at: [-0.62, -0.25, 0.85], line: "It still works. Don't touch it." },
+    { at: [-0.5, 1.15, 0.55], line: "Known issue." },
+  ];
   return {
     poke() {
-      if (phase !== "idle") return;
-      const to = order[(order.indexOf(subject) + 1) % order.length];
-      say(lines[to]);
-      if (still) return settle(to);
-      next = to; reach = 1; phase = "charge"; t = 0; setTimeout(() => cloud(to), 60);
+      if (mode === "partial") {
+        const { at, line } = spots[spot++ % spots.length];
+        say(line);
+        if (!still) blast(at[0] * 0.75, at[1] * 0.75, at[2] * 0.75, 0.98, 5.2, 1.7);
+        return;
+      }
+      const next = order[(order.indexOf(queued ?? subject) + 1) % order.length];
+      say(lines[next]);
+      if (still) { setSubject(next); settle(); return; }
+      blast(0, -0.1, -0.2, 4, 6.4, 1.5); queued = next; queuedAt = clock + 0.9;
+      setTimeout(() => cloud(next), 0);
     },
-    show(s) {
-      if (phase !== "idle" || s === subject) return;
-      if (still) return settle(s);
-      say(""); next = s; reach = 0.35; cloud(s); phase = "charge"; t = CHARGE * 0.6;
+    mode(m) {
+      mode = m; say(""); spot = 0;
+      if (subject === "android" && !queued) return;
+      queued = null; setSubject("android"); if (still) settle();
     },
     hit(x, y) {
-      if (still || phase !== "idle") return;
+      if (still) return;
       const r = host.getBoundingClientRect(); rayAt(((x - r.left) / r.width) * 2 - 1, -(((y - r.top) / r.height) * 2 - 1));
-      let best = -1, near = 1e9;
+      let best = -1, near = 1e9; // first shard along the ray
       for (let i = 0; i < N; i++) { const a = i * 3, ox = pos[a] - ro.x, oy = pos[a + 1] - ro.y, oz = pos[a + 2] - ro.z, al = ox * rd.x + oy * rd.y + oz * rd.z; if (al < near && ox * ox + oy * oy + oz * oz - al * al < 0.012) { near = al; best = i; } }
-      if (best < 0) return;
-      const k0 = target.chunk[best] * 3, { mid } = target; pulse = Math.max(pulse, 0.4);
-      for (let k = 0; k < CHUNKS; k++) { // the chunk you hit goes furthest, its neighbours follow
-        const d = Math.hypot(mid[k * 3] - mid[k0], mid[k * 3 + 1] - mid[k0 + 1], mid[k * 3 + 2] - mid[k0 + 2]);
-        if (d < 0.75) knock(k, 5 - d * 4);
-      }
+      if (best >= 0) blast(pos[best * 3] + rd.x * 0.25, pos[best * 3 + 1] + rd.y * 0.25, pos[best * 3 + 2] + rd.z * 0.25, mode === "partial" ? 0.75 : 1.1, 5.5, 1.1);
     },
     tint(hex, hex2) {
-      accent.set(hex); second.set(hex2); rim.color.copy(accent); inner.color.copy(accent); rim2.color.copy(second);
-      glow.material.color.copy(accent); uAccent.value.copy(accent); if (still) renderer.render(scene, cam);
+      accent.set(hex); second.set(hex2);
+      rim.color.copy(accent); inner.color.copy(accent); rim2.color.copy(second); glow.material.color.copy(accent); uAccent.value.copy(accent);
+      if (still) renderer.render(scene, cam);
     },
     destroy() { ptr.stop(); stop(); pm.dispose(); geo.dispose(); mat.dispose(); mesh.dispose(); glowTex.dispose(); },
   };

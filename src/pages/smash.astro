@@ -2,15 +2,15 @@
 /** Local only: the "smash it" hero prototype. */
 import "@fontsource-variable/archivo/wdth.css";
 import Base from "../layouts/Base.astro";
-const subjects = [["android", "Android"], ["core", "Reactor"], ["knot", "Knot"]];
+const modes = [["full", "1. Full break"], ["partial", "2. Partial break"]];
 const tints = [["#8b5cff", "Electric violet with blue", "#3d7bff", "#0b0714"], ["#6a35ff", "Deep ultraviolet", "#6a35ff", "#ffffff"], ["#a78bff", "Pale violet with ice", "#7fd4ff", "#0b0714"]];
 ---
 <Base>
   <main id="main" class="lab" data-lab>
     <div class="host" data-host></div>
     <div class="bar">
-      <div role="group" aria-label="Shape" class="group">
-        {subjects.map(([id, name], i) => <button type="button" class="tab" data-subject={id} aria-pressed={i === 0 ? "true" : "false"}>{name}</button>)}
+      <div role="group" aria-label="Break style" class="group">
+        {modes.map(([id, name], i) => <button type="button" class="tab" data-mode={id} aria-pressed={i === 0 ? "true" : "false"}>{name}</button>)}
       </div>
       <div role="group" aria-label="Colour" class="group">
         {tints.map(([hex, name, second, on], i) => <button type="button" class="dot" data-tint={hex} data-second={second} data-on={on} aria-label={name} aria-pressed={i === 0 ? "true" : "false"} style={`--c:${hex}`}></button>)}
@@ -29,19 +29,25 @@ const tints = [["#8b5cff", "Electric violet with blue", "#3d7bff", "#0b0714"], [
   </main>
 </Base>
 <script>
-  import shards, { type ShardScene, type Subject } from "../lab/shards";
+  import shards, { type Mode, type ShardScene } from "../lab/shards";
   const lab = document.querySelector<HTMLElement>("[data-lab]")!;
   const host = lab.querySelector<HTMLElement>("[data-host]")!, say = lab.querySelector<HTMLElement>("[data-say]")!;
-  const tabs = [...lab.querySelectorAll<HTMLButtonElement>("[data-subject]")], dots = [...lab.querySelectorAll<HTMLButtonElement>("[data-tint]")];
+  const tabs = [...lab.querySelectorAll<HTMLButtonElement>("[data-mode]")], dots = [...lab.querySelectorAll<HTMLButtonElement>("[data-tint]")];
   let scene: ShardScene | null = null;
   try {
     scene = shards({
       host, still: matchMedia("(prefers-reduced-motion: reduce)").matches, say: (l) => (say.textContent = l),
-      onSubject: (s) => tabs.forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.subject === s))),
+      onSubject: () => {},
     });
     lab.dataset.ready = "";
   } catch (e) { console.error(e); say.textContent = "This needs WebGL."; }
-  tabs.forEach((t) => t.addEventListener("click", () => scene?.show(t.dataset.subject as Subject)));
+  const pick = (m: string) => {
+    tabs.forEach((t) => t.setAttribute("aria-pressed", String(t.dataset.mode === m)));
+    history.replaceState(null, "", `#${m}`);
+    scene?.mode(m as Mode);
+  };
+  tabs.forEach((t) => t.addEventListener("click", () => pick(t.dataset.mode!)));
+  if (location.hash === "#partial") pick("partial");
   dots.forEach((d) => d.addEventListener("click", () => {
     dots.forEach((x) => x.setAttribute("aria-pressed", String(x === d)));
     lab.style.setProperty("--tint", d.dataset.tint!); lab.style.setProperty("--on", d.dataset.on!); scene?.tint(d.dataset.tint!, d.dataset.second!);
