@@ -15,7 +15,7 @@ try {
   let id = 0; const pending = new Map(); ws.onmessage = (m) => { const d = JSON.parse(m.data); pending.get(d.id)?.(d.result); }; const send = (method, params = {}) => new Promise((r) => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   await send("Page.enable");
   for (const [name, page] of [["night", "/night"], ["window", "/frame"]]) for (const [shape, width, height] of [["wide", 2000, 900], ["tall", 700, 1000]]) {
-    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await send("Page.navigate", { url: base + page }); await sleep(3500);
+    await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await send("Page.navigate", { url: base + page }); await sleep(5000); /* she blinks at 3 and 7.3 seconds */
     await send("Runtime.evaluate", { expression: `document.head.insertAdjacentHTML("beforeend", "<style>.film .top, .film .cap, .film .load { display: none !important }</style>")` }); await sleep(400);
     const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 80 }); writeFileSync(join(out, `${name}-${shape}.webp`), Buffer.from(data, "base64")); console.log(name, shape, Math.round((data.length * 0.75) / 1024), "KB");
   }
