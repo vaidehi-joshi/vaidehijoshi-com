@@ -28,7 +28,7 @@ const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 function serve(port) {
   createServer((req, res) => {
     let path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname)); if (path === "/resume") return res.writeHead(302, { location: "/vaidehi_joshi_resume.pdf" }).end();
-    const old = path.startsWith("/variants/"), base = old ? shelf : join(root, "dist"); if (old) path = path.slice(9);
+    const old = path.startsWith("/variants/"), base = old ? shelf : resolve(root, process.env.DIST ?? "dist"); if (old) path = path.slice(9);
     const file = [path, `${path}.html`, join(path, "index.html")].map((p) => join(base, p)).find((p) => p.startsWith(base) && existsSync(p) && statSync(p).isFile());
     if (!file) return res.writeHead(404, { "content-type": "text/plain" }).end("Not here"); res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cache-control": "no-cache" }); createReadStream(file).pipe(res);
   }).listen(port, "127.0.0.1", () => console.log(`Open http://localhost:${port}/admin`));

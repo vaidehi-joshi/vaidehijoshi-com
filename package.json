@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro check && astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "variants": "node scripts/variants.mjs"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

@@ -1,0 +1,89 @@
+---
+/** The optional part: every job and project as a picture on one long wall, and the same thing as a plain list. */
+import { getImage } from "astro:assets";
+import { artist, works } from "../data/works";
+import { site } from "../data/site";
+const files = import.meta.glob<{ default: ImageMetadata }>("../assets/paintings/*.webp", { eager: true });
+const art = Object.fromEntries(Object.entries(files).map(([k, v]) => [k.split("/").pop()!.replace(".webp", ""), v.default])), ids = [...works.map((w) => w.id), "artist"];
+const thumbs = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, (await getImage({ src: art[id], width: 900, format: "webp" })).src])));
+---
+<dialog class="wall" data-wall aria-label="Gallery">
+  <div class="tools"><button type="button" data-glide>Pause</button><button type="button" data-leave>Close</button></div>
+  <div class="track" data-track tabindex="-1">
+    <header><h2>Seven years, eleven paintings</h2><p>Everything I have worked on so far, newest first. Pick one to read about it.</p></header>
+    {works.map((w) => (
+      <button type="button" class="piece" data-open={w.id}>
+        <img src={thumbs[w.id]} alt={`Painting: ${w.painting}, in the manner of ${w.after}`} width={art[w.id].width} height={art[w.id].height} loading="lazy" />
+        <span class="label"><strong>{w.org}</strong><span>{w.role}</span><span>{w.dates}</span></span>
+      </button>
+    ))}
+    <button type="button" class="piece" data-open="artist"><img src={thumbs.artist} alt="Vaidehi, painted in oils like an old museum portrait" width={art.artist.width} height={art.artist.height} loading="lazy" /><span class="label"><strong>{site.name}</strong><span>About the artist</span></span></button>
+  </div>
+</dialog>
+<dialog class="notes" data-notes aria-label="Details">
+  <div class="bar"><button type="button" data-prev>Previous</button><button type="button" data-next>Next</button><button type="button" class="close" data-close>Close</button></div>
+  <h2 class="all">Everything, as a list</h2>
+  {works.map((w) => (
+    <article data-work={w.id}>
+      <img src={thumbs[w.id]} alt={`Painting: ${w.painting}, in the manner of ${w.after}`} width={art[w.id].width} height={art[w.id].height} loading="lazy" />
+      <div>
+        <p class="when">{w.dates}{w.place && <span>{w.place}</span>}</p>
+        <h3 tabindex="-1">{w.org}</h3>
+        <p class="role">{w.role}</p>
+        {w.stat && <p class="stat"><strong>{w.stat[0]}</strong> {w.stat[1]}</p>}
+        <ul>{w.notes.map((n) => <li>{n}</li>)}</ul>
+        <dl><dt>Built with</dt><dd>{w.medium}</dd><dt>Painting</dt><dd><em>{w.painting}</em>, after {w.after}</dd>{w.source && <><dt>Source</dt><dd><a href={w.source}>{w.source.replace("https://", "")}</a></dd></>}</dl>
+      </div>
+    </article>
+  ))}
+  <article data-work="artist">
+    <img src={thumbs.artist} alt="Vaidehi, painted in oils like an old museum portrait" width={art.artist.width} height={art.artist.height} loading="lazy" />
+    <div>
+      <p class="when">About the artist</p>
+      <h3 tabindex="-1">{site.name}</h3>
+      <div class="study">{artist.study.map(([a, b, c]) => <p><strong>{a}</strong><br />{b}, {c}</p>)}</div>
+      <dl><dt>Skills</dt><dd>{artist.skills}</dd><dt>Awards</dt><dd>{artist.awards.map((a) => <div>{a}</div>)}</dd><dt>Painting</dt><dd><em>{artist.portrait}</em></dd><dt>Source</dt><dd><a href={site.github}>{site.github.replace("https://", "")}</a></dd></dl>
+    </div>
+  </article>
+</dialog>
+<script>
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!, wall = $<HTMLDialogElement>("[data-wall]"), track = $("[data-track]"), notes = $<HTMLDialogElement>("[data-notes]"), glide = $("[data-glide]");
+  const arts = [...notes.querySelectorAll<HTMLElement>("[data-work]")], still = matchMedia("(prefers-reduced-motion: reduce)").matches, lock = () => document.documentElement.classList.toggle("held", wall.open || notes.open);
+  let current = 0, going = false, held = false, at = 0, pace = 0, last = 0, wait = 0;
+  // The wall drifts by on its own, slowly. Touch it and it waits for you.
+  const run = (n: number) => {
+    if (!wall.open) return; requestAnimationFrame(run); const dt = Math.min(0.05, (n - last) / 1000); last = n; wait = Math.max(0, wait - dt); const on = going && !held && !notes.open && !wait; pace += ((on ? 46 : 0) - pace) * (1 - Math.exp(-dt * 1.6));
+    if (Math.abs(track.scrollLeft - at) > 2) at = track.scrollLeft; if (pace > 0.5) { at += pace * dt; track.scrollLeft = at; }
+  };
+  const set = (on: boolean) => { going = on; glide.textContent = on ? "Pause" : "Keep walking"; };
+  const open = () => { if (wall.open) return; wall.showModal(); lock(); track.scrollLeft = at = 0; pace = 0; wait = 1.2; set(!still); glide.hidden = still; last = performance.now(); requestAnimationFrame(run); track.focus({ preventScroll: true }); };
+  const show = (i: number) => { current = (i + arts.length) % arts.length; notes.dataset.mode = "one"; arts.forEach((a, k) => (a.hidden = k !== current)); if (!notes.open) notes.showModal(); lock(); notes.scrollTop = 0; arts[current].querySelector<HTMLElement>("h3")!.focus({ preventScroll: true }); };
+  const list = () => { notes.dataset.mode = "all"; arts.forEach((a) => (a.hidden = false)); notes.showModal(); lock(); notes.scrollTop = 0; };
+  glide.addEventListener("click", () => set(!going)); $("[data-leave]").addEventListener("click", () => wall.close()); $("[data-close]").addEventListener("click", () => notes.close()); $("[data-prev]").addEventListener("click", () => show(current - 1)); $("[data-next]").addEventListener("click", () => show(current + 1));
+  for (const e of ["wheel", "pointerdown", "keydown", "touchmove"]) track.addEventListener(e, () => (wait = 2.5), { passive: true });
+  track.addEventListener("wheel", (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { track.scrollLeft += e.deltaY; at = track.scrollLeft; } }, { passive: true });
+  track.addEventListener("pointerover", (e) => { held = e.pointerType === "mouse" && !!(e.target as HTMLElement).closest(".piece"); }); track.addEventListener("pointerleave", () => (held = false));
+  for (const d of [wall, notes]) { d.addEventListener("close", lock); d.addEventListener("click", (e) => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientY < r.top) d.close(); } }); }
+  notes.addEventListener("keydown", (e) => { if (notes.dataset.mode !== "one") return; if (e.key === "ArrowRight") show(current + 1); if (e.key === "ArrowLeft") show(current - 1); });
+  document.addEventListener("click", (e) => { const t = e.target as HTMLElement, o = t.closest<HTMLElement>("[data-open]"); if (o) show(arts.findIndex((a) => a.dataset.work === o.dataset.open)); if (t.closest("[data-gallery]")) open(); if (t.closest("[data-list]")) list(); });
+</script>
+<style>
+  :global(html.held) { overflow: hidden; } dialog { border: 0; max-width: none; max-height: none; } h2, h3, .stat strong { font-family: "Archivo Variable", sans-serif; font-weight: 850; font-stretch: 110%; letter-spacing: -0.035em; margin: 0; text-wrap: balance; }
+  button { font: 600 1rem var(--sans); cursor: pointer; }
+  .wall { position: fixed; inset: 0; width: 100%; height: 100dvh; padding: 0; background: #0d0a26; color: #f4efff; } .wall[open] { animation: in 0.6s ease both; } @keyframes in { from { opacity: 0; } }
+  .tools { position: absolute; z-index: 1; top: 0; right: 0; display: flex; gap: 0.5rem; padding: 1rem clamp(1.25rem, 4vw, 4.5rem); } .tools button { min-height: 2.75rem; padding: 0 1.25rem; border: 0; border-radius: 0.5rem; background: #f4efff; color: #17103a; } .tools [data-glide] { background: #241b52; color: #f4efff; }
+  .track { height: 100%; display: flex; align-items: center; gap: clamp(3rem, 7vw, 8rem); overflow-x: auto; overscroll-behavior: contain; padding-inline: clamp(1.25rem, 7vw, 8rem); scrollbar-width: none; outline: none; } .track::-webkit-scrollbar { display: none; }
+  .track header { flex: none; width: min(80vw, 27rem); } .track h2 { font-size: clamp(2.25rem, 4.4vw, 4.25rem); line-height: 0.95; } .track header p { margin: 1.25rem 0 0; font-size: 1.1875rem; line-height: 1.5; color: #c3b9e6; }
+  .piece { flex: none; padding: 0; border: 0; background: none; color: inherit; text-align: left; } .piece img { display: block; height: min(56dvh, 40rem); width: auto; max-width: 84vw; object-fit: cover; box-shadow: 0 0 0 0.5rem #1c1442, 0 2.5rem 4rem -1rem #04021280; transition: scale 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); } .piece:hover img { scale: 1.015; } .piece:focus-visible { outline-offset: 1.25rem; }
+  .label { display: grid; margin-top: 2rem; line-height: 1.45; font-weight: 450; color: #c3b9e6; } .label strong { font-size: 1.25rem; color: #fff; }
+
+  .notes { --paper: #f6f1ff; --ink: #17103a; position: fixed; inset: 0 0 0 auto; margin: 0; width: min(44vw, 44rem); height: 100dvh; padding: 0 clamp(1.5rem, 3vw, 3.25rem) 3rem; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); color: var(--ink); color-scheme: light; }
+  .notes::backdrop { background: rgb(8 5 28 / 0.55); } .notes[open] { animation: slide 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both; } @keyframes slide { from { transform: translateX(100%); } } .notes :focus-visible { outline-color: var(--ink); } .notes h3:focus { outline: none; }
+  .bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 0.5rem; padding: 1.25rem 0 1rem; background: var(--paper); } .bar button { min-height: 2.875rem; padding: 0 1.25rem; border: 0; border-radius: 0.5rem; background: #e3daf8; color: var(--ink); } .bar .close { margin-left: auto; background: var(--ink); color: var(--paper); }
+  .notes article[hidden] { display: none; } .notes article p { margin: 0; } .notes h3 { font-size: clamp(2.125rem, 3.7vw, 3.75rem); line-height: 0.95; margin: 0.35rem 0 0.6rem; }
+  .when { font-weight: 600; color: #5b34d6; } .when span::before { content: ", "; } .role { font-size: 1.25rem; font-weight: 600; } .stat { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.75rem; margin-top: 1.5rem !important; font-size: 1.125rem; font-weight: 600; } .stat strong { font-size: clamp(3.5rem, 6.4vw, 6.25rem); line-height: 0.95; color: #5b34d6; letter-spacing: -0.05em; }
+  .notes ul { list-style: none; margin: 1.5rem 0; padding: 0; display: grid; gap: 0.85rem; font-size: 1.125rem; line-height: 1.5; } .notes li { text-wrap: pretty; } .notes dl { margin: 0; padding-top: 1.25rem; border-top: 1px solid #d5c9f0; display: grid; grid-template-columns: 6rem 1fr; gap: 0.6rem 1rem; } .notes dt { color: #6a5f92; } .notes dd { margin: 0; } .notes dd a { color: inherit; text-underline-offset: 0.2em; overflow-wrap: anywhere; } .study { display: grid; gap: 1rem; margin: 1.5rem 0; font-size: 1.125rem; line-height: 1.5; }
+  .notes[data-mode="one"] :is(.all, img) { display: none; }
+  .notes[data-mode="all"] { width: 100%; padding-inline: max(1.25rem, (100vw - 72rem) / 2); } [data-mode="all"] .bar :is([data-prev], [data-next]) { display: none; } [data-mode="all"] .all { font-size: clamp(2.5rem, 6vw, 5.5rem); line-height: 0.95; margin: 1rem 0 3.5rem; } [data-mode="all"] article { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 2rem 3.5rem; align-items: start; margin-bottom: 5rem; } [data-mode="all"] article img { width: 100%; height: auto; } [data-mode="all"] .stat strong { font-size: 3.5rem; }
+  @media (max-aspect-ratio: 9/10) { .notes[data-mode="one"] { inset: auto 0 0; width: 100%; height: 72dvh; padding-inline: 1.25rem; } .notes[data-mode="one"][open] { animation-name: lift; } @keyframes lift { from { transform: translateY(100%); } } [data-mode="all"] article { grid-template-columns: 1fr; margin-bottom: 3.5rem; } .piece img { height: auto; width: min(76vw, 24rem); max-height: 56dvh; } }
+</style>
