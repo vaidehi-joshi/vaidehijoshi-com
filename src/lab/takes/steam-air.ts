@@ -1,4 +1,4 @@
-import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, NoBlending, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector2, Vector4, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
+import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, NoBlending, RGBAFormat, ShaderMaterial, UnsignedByteType, Vector2, Vector3, Vector4, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
 import { NOISE } from "../film/sky";
 import glyphs from "./glyphs.json";
@@ -29,7 +29,7 @@ export interface Ask { /** Word on its way out, and in. */ a: number; b: number;
  * air; when the air calms they settle back into shape. Nothing here depends on how you got to a point in the scroll.
  */
 export class Air {
-  uniforms = { tM0: { value: null as Texture | null }, tM1: { value: null as Texture | null }, uM0: { value: new Vector4() }, uM1: { value: new Vector4() }, uF: { value: new Vector2() }, uY: { value: 0.56 }, uAsp: { value: 1.6 }, tHaze: { value: null as Texture | null }, tDrift: { value: null as Texture | null }, uT: { value: 0 }, uDay: { value: 0 }, uAmt: { value: 0 }, uC: { value: 0.2 } };
+  uniforms = { tM0: { value: null as Texture | null }, tM1: { value: null as Texture | null }, uM0: { value: new Vector4() }, uM1: { value: new Vector4() }, uF: { value: new Vector2() }, uY: { value: 0.56 }, uAsp: { value: 1.6 }, tHaze: { value: null as Texture | null }, tDrift: { value: null as Texture | null }, uT: { value: 0 }, uDay: { value: 0 }, uAmt: { value: 0 }, uC: { value: 0.2 }, uHand: { value: new Vector3(0.5, 0.5, 0) } };
   private v = pair(); private p = pair(); private haze = pair(); private drift = pair(); private div = new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false }); private quad = new FullScreenQuad(); private asp = { value: 1.6 }; private wind = new Vector4(-9, -9, 0, 0);
   private push; private diverge; private solve; private settle; private carry; private bend;
   /** Shared by the haze source and the final look: which letter is at this point. */
@@ -58,9 +58,11 @@ export class Air {
   }
   size(w: number, h: number) { const a = w / h, s = (t: WebGLRenderTarget, k: number) => t.setSize(Math.max(8, Math.round(k * Math.max(a, 0.5))), k), s2 = (p: ReturnType<typeof pair>, k: number) => { s(p.a, k); s(p.b, k); }; this.asp.value = this.uniforms.uAsp.value = a; s2(this.v, 108); s2(this.p, 108); s(this.div, 108); s2(this.haze, 270); s2(this.drift, 216); }
   /** The pointer moved: dx, dy in shares of the picture's height per second. */
-  blow(x: number, y: number, dx: number, dy: number) { const l = Math.hypot(dx, dy) || 1, k = Math.min(1, 1.1 / l) * 0.3; this.wind.set(x, y, this.wind.z * 0.4 + dx * k, this.wind.w * 0.4 + dy * k); }
+  blow(x: number, y: number, dx: number, dy: number) { const now = this.uniforms.uHand.value; if (now.z < 0.02) now.set(x, y, now.z); this.hand.set(x, y, 1); const l = Math.hypot(dx, dy) || 1, k = Math.min(1, 1.1 / l) * 0.3; this.wind.set(x, y, this.wind.z * 0.4 + dx * k, this.wind.w * 0.4 + dy * k); }
+  private hand = new Vector3(0.5, 0.5, 0);
   tick(gl: WebGLRenderer, words: Writing[], q: Ask, dt: number, steps = 1) {
     const u = this.uniforms, A = words[q.a], B = words[q.b], ca = q.cap(A), cb = q.cap(B); u.tM0.value = A.map; u.tM1.value = B.map; u.uM0.value.set(A.w * ca, A.h * ca, 1, 1); u.uM1.value.set(B.w * cb, B.h * cb, 1, 1); u.uF.value.set(q.fa, q.fb); u.uY.value = q.y; u.uT.value = q.clock; u.uDay.value = q.dawn; u.uAmt.value = q.amount; u.uC.value = Math.max(ca, cb);
+    { const now = u.uHand.value, k = 1 - Math.exp(-dt * 9); now.x += (this.hand.x - now.x) * k; now.y += (this.hand.y - now.y) * k; now.z += (this.hand.z - now.z) * (1 - Math.exp(-dt * 5)); this.hand.z *= Math.exp(-dt * 0.55); }
     const f = Math.max(q.fa, q.fb), calm = f * f * (3 - 2 * f), px = [1 / this.v.a.width, 1 / this.v.a.height], old = gl.getRenderTarget(), auto = gl.autoClear; gl.autoClear = false;
     const draw = (m: ShaderMaterial, to: WebGLRenderTarget) => { this.quad.material = m; gl.setRenderTarget(to); this.quad.render(gl); };
     for (let s = 0; s < steps; s++) {
@@ -76,24 +78,33 @@ export class Air {
   }
   /** GLSL: steam(uv) gives light and thickness, ready to lay over a picture. */
   look = /* glsl */ `
-    uniform sampler2D tHaze,tDrift; uniform float uT,uDay,uAmt,uC; ${NOISE} ${Air.LETTER}
-    /** One word: thick where the letter is, frayed while it is still finding its shape. */
-    float say(sampler2D t, vec4 m, vec2 u, float f, float n, float fine){
-      if(f<.004) return 0.; vec3 k=ink(t,at(u,m)); float s=smoothstep(0.,1.,f); float shape=mix(k.b*1.5,mix(k.g,k.r,smoothstep(.35,.95,f)*.62),smoothstep(.05,.75,f)), fray=mix(.95,.34,s); float w=mix(.46,.33,s);
-      return (smoothstep(.46-w,.46+w,shape+(n-.5)*fray+(fine-.5)*fray*.6)+.16*k.b*smoothstep(.35,.7,fine))*smoothstep(.01,.20,k.b)*smoothstep(.02,.78,f); }
+    uniform sampler2D tHaze,tDrift; uniform float uT,uDay,uAmt,uC; uniform vec3 uHand; ${NOISE} ${Air.LETTER}
+    float puffs(vec2 p){ return noise(p)*.56+noise(p*2.1+4.)*.29+noise(p*4.3+9.)*.15; }
+    /** One word. Settled, the outline is true and only the edge is soft; loose, it frays and spreads. */
+    float say(sampler2D t, vec4 m, vec2 u, float f, float n, float fine, float hair){
+      if(f<.004) return 0.; vec3 k=ink(t,at(u,m)); float s=smoothstep(.1,1.,f), shape=mix(k.b*1.5,mix(k.g,k.r,.58*s),smoothstep(.05,.75,f));
+      float d=smoothstep(mix(0.,.14,s),mix(.92,.78,s),shape+(n-.5)*mix(.95,.10,s)+(fine-.5)*mix(.5,.20,s)+(hair-.5)*.13*s);
+      return d*smoothstep(.01,.20,k.b)*smoothstep(.02,.78,f); }
+    float soft(vec2 u){ return ink(tM0,at(u,uM0)).g*uF.x+ink(tM1,at(u,uM1)).g*uF.y; }
     vec4 steam(vec2 u){
       vec2 as=vec2(uAsp,1.); float f=max(uF.x,uF.y), loose=1.-smoothstep(.2,1.,f); vec2 g=texture2D(tDrift,u).xy*mix(.42,1.,loose), q=(u*as+g)/uC; float up=uT*.16;
-      float n=fbm(q*1.15+vec2(0.,-up)), n2=fbm(q*2.7+vec2(n*1.8,-up*2.)+9.), n3=noise(q*8.+vec2(n2*3.,-up*4.));
-      vec2 curl=vec2(n2-.47,n-.47)*uC*mix(.07,.5,loose), w=(q*uC+curl)/as;
-      // Stretched too far, it thins out and is gone.
-      float keep=1.-smoothstep(.35,1.05,length(g)/uC*mix(1.,.6,step(uAsp,.9))); float a=(say(tM0,uM0,w,uF.x,n,n2)+say(tM1,uM1,w,uF.y,n,n2))*keep;
-      // The same cloud, looked at from a little towards the light: the difference is the shading.
-      vec2 l=vec2(.52,.62)*.22; float nl=fbm((q+l)*1.15+vec2(0.,-up)); vec2 wl=w+l*uC/as; float al=ink(tM0,at(wl,uM0)).g*uF.x+ink(tM1,at(wl,uM1)).g*uF.y, ag=ink(tM0,at(w,uM0)).g*uF.x+ink(tM1,at(w,uM1)).g*uF.y;
-      vec2 hc=curl*.35/as; float h=texture2D(tHaze,u+hc).r, hl=texture2D(tHaze,u+hc+l*uC*1.4/as).r; float wisp=smoothstep(.20,.80,n*.6+n2*.55)*(.72+.56*n3)*smoothstep(.02,.30,h)*max(smoothstep(.50,.24,length((u-vec2(.5,.66))*vec2(1.,.9))),smoothstep(.26,.08,abs(u.x-.5)));
-      float body=a*clamp(.78+(n-.47)*1.9+(n2-.47)*1.1+(n3-.5)*.22,.24,1.5), mist=h*wisp*(1.-.7*a)*(1.-.8*(1.-loose)*smoothstep(.40,.26,u.y)*smoothstep(.46,.26,abs(u.x-.5)*min(1.,uAsp)));
-      float far=al*clamp(.78+(nl-.47)*1.9,.2,1.6)+hl*.3, thick=body*1.75+mist*.42, alpha=(1.-exp(-thick*1.35))*uAmt;
-      float lit=clamp(.60+(body+h*.3-far)*1.25+(n-.47)*.9+(n2-.47)*.7,0.,1.), lamp=clamp(.5+(far-body-h*.3)*.9,0.,1.)*smoothstep(1.05,.1,u.x);
-      vec3 shade=mix(vec3(.30,.24,.58),vec3(.72,.46,.56),uDay), sky=mix(vec3(1.16,1.10,1.30),vec3(1.30,1.16,1.10),uDay), glow=mix(vec3(1.,.55,.28),vec3(1.,.62,.36),uDay);
-      vec3 c=mix(shade,sky,mix(lit,1.,.22*a))+glow*lamp*.42*(1.-lit*.6);
-      return vec4(c*alpha,alpha*.96); }`;
+      float n=fbm(q*1.15+vec2(0.,-up)), n2=fbm(q*2.7+vec2(n*1.8,-up*2.)+9.), n3=noise(q*8.+vec2(n2*3.,-up*4.)), hair=noise(q*vec2(19.,13.)+vec2(n2*7.,-up*7.));
+      vec2 curl=vec2(n2-.47,n-.47)*uC*mix(.018,.5,loose)+vec2(n3-.5,hair-.5)*uC*.008, w=(q*uC+curl)/as; float keep=1.-smoothstep(.35,1.05,length(g)/uC*mix(1.,.6,step(uAsp,.9)));
+      float a=(say(tM0,uM0,w,uF.x,n,n2,hair)+say(tM1,uM1,w,uF.y,n,n2,hair))*keep, in0=soft(w);
+      // Wisps: a little of the letter keeps rising off its top edge, thinning as it goes.
+      float rise=0.; for(int i=1;i<=6;i++){ float k=float(i)*.085; rise+=soft(w-vec2((noise(vec2(q.x*1.7+3.,q.y*1.3-up*3.))-.5)*k*.9,k)*uC/as)*(1.-float(i)/7.); }
+      float strand=smoothstep(.46,.80,noise(vec2(q.x*5.2+n*5.,q.y*1.5-up*6.))*.65+n2*.45), lift=rise*.42*strand*(1.-.85*a)*(1.-loose)*keep;
+      vec2 hc=curl*.35/as; float h=texture2D(tHaze,u+hc).r; float wisp=smoothstep(.20,.80,n*.6+n2*.55)*(.72+.56*n3)*smoothstep(.02,.30,h)*max(smoothstep(.50,.24,length((u-vec2(.5,.66))*vec2(1.,.9))),smoothstep(.26,.08,abs(u.x-.5)));
+      float mist=h*wisp*(1.-.7*a)*(1.-.8*(1.-loose)*smoothstep(.40,.26,u.y)*smoothstep(.46,.26,abs(u.x-.5)*min(1.,uAsp)));
+      // Billows inside the letters: thick where they pile up, thin enough between to see the room.
+      vec2 b=q*2.3+vec2(n*.9,-up*1.6); float pile=puffs(b), body=a*clamp(.30+pile*1.25+(n-.47)*1.1+(n2-.47)*.5,.16,1.6);
+      // Lamp low on the left, sky high on the right. Each lights the side of a billow that faces it.
+      vec2 lampward=vec2(-.62,-.42), skyward=vec2(.55,.70); float lw=soft(w+lampward*uC*.16/as)-in0, sw=soft(w+skyward*uC*.16/as)-in0;
+      float warm=clamp(.34+(pile-puffs(b+lampward*.55))*2.3-lw*.75,0.,1.), cool=clamp(.46+(pile-puffs(b+skyward*.55))*2.3-sw*.75,0.,1.);
+      float thick=body*1.75+lift*.8+mist*.42, alpha=(1.-exp(-thick*1.4))*uAmt;
+      vec3 deep=mix(vec3(.32,.25,.64),vec3(.70,.42,.55),uDay), sky=mix(vec3(.62,.62,1.02),vec3(.72,.66,.86),uDay), glow=mix(vec3(1.06,.60,.33),vec3(1.05,.66,.38),uDay);
+      vec3 c=deep*.60+vec3(.21,.18,.24)+sky*cool*.70+glow*warm*mix(.78,.50,u.x)+vec3(.13)*smoothstep(.55,1.2,body);
+      // Your hand is warm: hold it near and the steam lights up around it.
+      vec2 to=(u-uHand.xy)*as/(uC*1.5+.05); float near=exp(-dot(to,to)*2.6)*uHand.z; c=mix(c,vec3(1.95,.80,.24)*(.50+1.05*pile),near*.86); alpha=min(1.,alpha+near*.10*min(1.,thick*3.));
+      return vec4(c*alpha,alpha*.97); }`;
 }

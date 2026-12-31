@@ -5,7 +5,7 @@ import type { Air } from "./steam-air";
 const VERT = `varying vec2 vU; void main(){ vU=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 const quad = (fragmentShader: string, uniforms: ShaderMaterial["uniforms"]) => new ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: `varying vec2 vU;\n${fragmentShader}`, blending: NoBlending, depthTest: false, depthWrite: false, toneMapped: false });
 const small = (mip: boolean) => new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false, generateMipmaps: mip, minFilter: mip ? LinearMipmapLinearFilter : LinearFilter });
-export const LIGHTS = 22;
+export const LIGHTS = 14;
 
 /** The lens. Racks a finished picture out of focus, fades between two pictures while both are soft, and lets the steam drift in front. */
 export class Lens extends Pass {
@@ -32,7 +32,7 @@ export class Lens extends Pass {
         vec3 c=texture2D(tA,vU).rgb; if(uK>0.) c=mix(c,texture2D(tB,vU).rgb,uK);
         if(uS>0.){ vec3 s=texture2D(tD,vU).rgb*1.4; for(int i=0;i<6;i++){ float a=float(i)*1.0472; s+=texture2D(tD,vU+vec2(cos(a),sin(a))*uR).rgb; } c=mix(c,s/7.4,uS); }
         // The room steps back for the words: middles go deeper, lights stay lights, and the caption gets a quiet floor.
-        float l=dot(c,vec3(.3,.5,.2)), k=uShade*(.42*(1.-smoothstep(.2,1.,l))+.10+.40*smoothstep(.44,.04,vU.y)*(1.-.4*smoothstep(.2,.5,abs(vU.x-.5)))); c+=uShade*uDay*vec3(.22,.075,.02)*smoothstep(.3,1.,vU.y); c=mix(c,mix(mix(vec3(.034,.018,.125),vec3(.030,.014,.085),vU.y),mix(vec3(.17,.045,.17),vec3(.66,.23,.14),smoothstep(.08,1.1,vU.y)),uDay),k);
+        float l=dot(c,vec3(.3,.5,.2)), k=uShade*(.42*(1.-smoothstep(.2,1.,l))+.10+(.40+.10*uDay)*smoothstep(.46,.06,vU.y)*(1.-.4*smoothstep(.2,.5,abs(vU.x-.5)))+.22*uDay*exp(-pow((vU.y-.57)/.19,2.)-pow((vU.x-.5)/.36,2.))); c+=uShade*uDay*vec3(.22,.075,.02)*smoothstep(.3,1.,vU.y); c=mix(c,mix(mix(vec3(.034,.018,.125),vec3(.030,.014,.085),vU.y),mix(vec3(.135,.032,.145),vec3(.62,.21,.13),smoothstep(.08,1.1,vU.y)),uDay),k);
         // Steam has no colour of its own: it takes a little from whatever glows behind it.
         if(uSteam>0.){ vec4 v=texture2D(tV,vU); vec3 t=(c+.05)/(max(c.r,max(c.g,c.b))+.05); c=c*(1.-v.a)+v.rgb*mix(vec3(1.),t*1.12,.34); }
         gl_FragColor=vec4(c,1.); }`, { tA: { value: null }, tD: { value: null }, tB: { value: null }, tV: { value: null }, uS: { value: 0 }, uK: { value: 0 }, uShade: { value: 0 }, uSteam: { value: 0 }, uDay: { value: 0 }, uR: { value: new Vector2() } });
