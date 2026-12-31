@@ -94,7 +94,7 @@ export default function make(kit: Kit): Take {
       const rise = ramp(t, 1.2, 2.7), az = mix(-26.57, -11.4, rise) * DEG, el = mix(15.02, 9.7, rise) * DEG; uNight.uMoon.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el), mix(0.174, 0.19, rise));
       let most = 0;
       words.forEach(({ m, lap, width, u, shape }, i) => {
-        const off = Math.abs(v[3] - BEARING[i]), k = Math.min(tall ? 8.6 : [11.2, 13.6, 11.6, 16][i], (wide * (tall ? 0.84 : 0.68)) / width), show = i ? 1 - ease(off, 9, 24) : ramp(t, 3.3, 4.7) * (1 - ease(v[3] - BEARING[0], 9, 24)), foot = TOP + Math.min(1, k / 9) * 0.55 - k * 0.1;
+        const off = Math.abs(v[3] - BEARING[i]), k = Math.min(tall ? 8.6 : [11.2, 13.6, 11.6, 16][i], (wide * (tall ? 0.84 : 0.68)) / width), show = i ? 1 - ease(off, 9, 24) : ramp(t, 3.3, 4.7) * (1 - ease(v[3] - BEARING[0], 9, 24)), foot = TOP + Math.min(1, k / 9) * 0.55 - k * 0.1 + /* On a phone the longest one is small, so it stands higher to stay readable. */ (tall && !i ? 1.35 : 0);
         m.scale.setScalar(k); u.uShow.value = ease(show, 0, 0.14); u.uBig.value = Math.min(1, k / 9); u.uTall.value = k; u.uWide.value = k * width; /* They rise out of the clouds, and sink back into them. */ const at = foot - (1 - show) * k * 1.04; m.position.y = at; m.visible = lap.visible = show > 0.004;
         if (show > most && i < 2) { most = show; const r = m.rotation.y; uNight.uText.value = shape; uNight.uPlace.value.set(m.position.x, m.position.z, Math.cos(r), -Math.sin(r)); uNight.uCast.value.set(k * width, k, at, 0.96 * ease(show, 0.1, 0.75)); }
       });
