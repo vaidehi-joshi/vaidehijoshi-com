@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, type BufferGeometry, Color, DirectionalLight, HalfFloatType, HemisphereLight, type Material, Mesh, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type Object3D, type Texture } from "three";
+import { ACESFilmicToneMapping, type BufferGeometry, Color, DirectionalLight, HalfFloatType, HemisphereLight, Light, type Material, Mesh, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, SRGBColorSpace, TextureLoader, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget, type Object3D, type Texture } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import type { Pass } from "three/examples/jsm/postprocessing/Pass.js";
@@ -69,11 +69,11 @@ export function play(host: HTMLElement, make: (kit: Kit) => Take, opt: Options):
 
   const size = { w: 1, h: 1, tall: false, px: new Vector2(1, 1) }, targets: { t: WebGLRenderTarget; k: number }[] = [], loader = new TextureLoader(), side = new Vector3(), look = new Vector3(), UP = new Vector3(0, 1, 0);
   const c = { nf: new Color("#a79cff"), df: new Color("#ffa25e"), nh: new Color("#8d7cff"), dh: new Color("#ffb7a0"), np: new Color("#5a45a8"), dp: new Color("#ffb08e") }, bright = room.puffs.map((p) => p.material.color.clone());
-  let want = 0, now = 0, clock = 0, mx = 0, my = 0, px = 0, py = 0, raf = 0, last = 0, vel = 0, cut = 0, hop = 0, warm = false, dawn = -1;
+  let want = 0, now = 0, clock = 0, mx = 0, my = 0, px = 0, py = 0, raf = 0, last = 0, vel = 0, cut = 0, hop = 0, warm = false, gone = false, dawn = -1;
 
   const kit: Kit = {
     renderer, world, cam, env, phone, room, girl, coffee, art: opt.art, size, get clock() { return clock; },
-    picture(url) { const t = loader.load(url, () => { if (opt.still) draw(); }); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; },
+    picture(url) { const t = loader.load(url, async (p) => { /* Unpack it now, out of sight, not in the frame where it first appears. */ await (p.image as HTMLImageElement).decode?.().catch(() => {}); if (gone) return; renderer.initTexture(p); if (opt.still) draw(); }); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; },
     aim(v, o = {}) {
       const k = o.cam ?? cam, s = o.sway ?? 0.05; k.up.copy(o.up ?? UP); k.near = o.near ?? 0.006; k.position.set(v[0], v[1], v[2]); look.set(v[3], v[4], v[5]); k.lookAt(look);
       if (s) { side.set(1, 0, 0).applyQuaternion(k.quaternion); k.position.addScaledVector(side, px * s); side.set(0, 1, 0).applyQuaternion(k.quaternion); k.position.addScaledVector(side, py * s * 0.6); k.lookAt(look); }
@@ -114,9 +114,14 @@ export function play(host: HTMLElement, make: (kit: Kit) => Take, opt: Options):
   const SMOOTH = 0.85, pace = () => 0.72 * Math.min(1.5, 1 + 0.12 * Math.max(0, Math.abs(want - now) - 4));
   const glide = (dt: number) => { const w = 2 / SMOOTH, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x), far = pace() * SMOOTH, d = clamp(now - want, -far, far), aim = now - d, m = (vel + w * d) * dt; vel = (vel - w * m) * e; now = aim + (d + m) * e; if (Math.abs(want - now) < 0.0004 && Math.abs(vel) < 0.002) { now = want; vel = 0; } };
   const loop = (n: number) => { raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (n - last) / 1000 || 0); if (last) watch(n - last); last = n; clock += dt; hop = Math.max(0, hop - dt); const far = Math.abs(want - now) > 2.5 && (hop > 0 || cut > 0); cut = clamp(cut + (far ? dt : -dt) / 0.35); if (far && cut === 1) { now = want; vel = 0; } else if (!far) glide(dt); px += (mx - px) * dt * 2.5; py += (my - py) * dt * 2.5; draw(); };
-  /** Compile everything and put it on the graphics card first, so nothing hitches on first sight. */
+  /** Compile everything and put it on the graphics card first, so nothing hitches on first sight. That includes what is still hidden. */
   const heat = async () => {
-    for (const s of take.scenes ?? []) { try { await renderer.compileAsync(s, cam); } catch { /* compiled on first use instead */ } const hidden: Object3D[] = []; s.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; hidden.push(o); } }); kit.film(s, cam, spare); hidden.forEach((o) => (o.frustumCulled = true)); await new Promise((r) => requestAnimationFrame(r)); } warm = true;
+    for (const s of take.scenes ?? []) {
+      // Compiled for a texture, because that is what every scene is drawn into: aimed at the screen, three.js would build different shaders.
+      renderer.setRenderTarget(spare); const ready = renderer.compileAsync(s, cam); renderer.setRenderTarget(null); try { await ready; } catch { /* compiled on first use instead */ } if (gone) return;
+      const culled: Object3D[] = [], unseen: Object3D[] = []; s.traverse((o) => { if (o.frustumCulled) { o.frustumCulled = false; culled.push(o); } if (!o.visible) { let lamp = false; o.traverse((x) => { lamp ||= x instanceof Light; }); if (!lamp) { o.visible = true; unseen.push(o); } } });
+      kit.film(s, cam, spare); culled.forEach((o) => (o.frustumCulled = true)); unseen.forEach((o) => (o.visible = false)); await new Promise((r) => requestAnimationFrame(r));
+    } warm = true;
   };
   const spare = new WebGLRenderTarget(64, 64, { type: HalfFloatType, samples });
   const move = (e: PointerEvent) => { mx = (e.clientX / innerWidth) * 2 - 1; my = 1 - (e.clientY / innerHeight) * 2; }, ro = new ResizeObserver(fit); ro.observe(host); fit();
@@ -124,6 +129,6 @@ export function play(host: HTMLElement, make: (kit: Kit) => Take, opt: Options):
   return {
     seek(t) { if (Math.abs(t - want) > 6) hop = 0.7; want = t; if (opt.still) { const s = opt.stills.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)); if (s !== now || !clock) { now = s; clock = 2; draw(); } } },
     leap() { hop = 0.7; },
-    destroy() { cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("pointermove", move); composer.dispose(); renderer.dispose(); renderer.domElement.remove(); },
+    destroy() { gone = true; cancelAnimationFrame(raf); ro.disconnect(); removeEventListener("pointermove", move); composer.dispose(); renderer.dispose(); renderer.domElement.remove(); },
   };
 }

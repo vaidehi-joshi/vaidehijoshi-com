@@ -62,6 +62,8 @@ vec3 air(vec3 d){
 }
 /** Height of the cloud sea under a point, in metres. It swells up in a wide ring around the house, where the words stand. */
 float sea(vec2 p, float l){ float far=length(p); p+=uT*vec2(.10,.05); float w=textureLod(uN,p*.0036,max(0.,l-2.)).g, ring=(far-56.-(textureLod(uN,p*.0110+.7,max(0.,l-2.)).g-.5)*20.)/9., a=textureLod(uN,p*.0088+.37,max(0.,l-1.5)).r, b=textureLod(uN,p*.031+.11,max(0.,l-.5)).r, c=textureLod(uN,p*.105+.53,l).r, v=(1.60-(w*.70+a*.86+b*.27+c*.06))*(1.-.62*exp(-ring*ring)); return ${TOP.toFixed(2)}-${DEEP.toFixed(2)}*min(1.,.5*(v+sqrt(v*v+.03))); }
+/** The same without the finest puffs, a fifth quicker: enough to find the way in. */
+float swell(vec2 p, float l){ float far=length(p), v; p+=uT*vec2(.10,.05); float w=textureLod(uN,p*.0036,max(0.,l-2.)).g, a=textureLod(uN,p*.0088+.37,max(0.,l-1.5)).r, b=textureLod(uN,p*.031+.11,max(0.,l-.5)).r, ring=9.; if(abs(far-56.)<38.) ring=(far-56.-(textureLod(uN,p*.0110+.7,max(0.,l-2.)).g-.5)*20.)/9.; v=(1.60-(w*.70+a*.86+b*.27+.033))*(1.-.62*exp(-ring*ring)); return ${TOP.toFixed(2)}-${DEEP.toFixed(2)}*min(1.,.5*(v+sqrt(v*v+.03))); }
 /** The word standing between this point and the moon: 1 is full shadow. Softer the further it falls. */
 float shade(vec3 p){
   if(uCast.w<.01) return 0.; vec2 along=uPlace.zw, out2=vec2(-along.y,along.x), to=uPlace.xy-p.xz; float n=dot(MOON.xz,out2), s=dot(to,out2)/(abs(n)<.02?.02:n); if(s<0.) return 0.;
@@ -92,7 +94,7 @@ export function makeAir(phone: boolean) {
       // Stride as far as the clouds below allow, then feel the way in. The skin gets softer with distance, so ridges never flicker.
       float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), soft=.20+dist*.007, small=.16+dist*.011, step=small*j, left=1.; vec3 p=vW+d*step, at=vec3(0.);
       for(int i=0;i<${phone ? 30 : 48};i++){
-        float over=sea(p.xz,l)-p.y, a=1.-exp(-smoothstep(-soft,soft*2.6,over)*min(step,small)*(1.6/soft)*.55); at+=p*a*left; left*=1.-a; if(left<.03||p.y<${(TOP - DEEP).toFixed(2)}) break;
+        float over=swell(p.xz,l)-p.y, a=1.-exp(-smoothstep(-soft,soft*2.6,over)*min(step,small)*(1.6/soft)*.55); at+=p*a*left; left*=1.-a; if(left<.03||p.y<${(TOP - DEEP).toFixed(2)}) break;
         step=max(small,(-over-soft)*.92/(.62-d.y)); p+=d*step; }
       p=at+p*left; vec3 c=cotton(p,d,l); c*=mix(1.,mix(.50,1.,smoothstep(6.,46.,dist)),1.-smoothstep(.05,.6,uDawn)); c=mix(c,haze(d),1.-exp(-max(0.,dist-18.)*.0062)); c=mix(c,air(vec3(d.x,min(d.y,-.004),d.z)),smoothstep(170.,360.,dist)); gl_FragColor=vec4(c,1.);${TAIL}}` })); sheet.position.y = TOP; sheet.renderOrder = 4; sheet.frustumCulled = false;
   return { dome, sheet };
