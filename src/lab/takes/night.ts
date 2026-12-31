@@ -1,8 +1,9 @@
-import { type BufferGeometry, ExtrudeGeometry, Group, Mesh, type Object3D, Path, PlaneGeometry, Shape, ShaderMaterial, type Texture, Vector2 } from "three";
+import { type BufferGeometry, CanvasTexture, ExtrudeGeometry, Group, Mesh, type Object3D, Path, PlaneGeometry, Shape, ShaderMaterial, type Texture, Vector2 } from "three";
 import { highlights } from "../../data/works";
 import { cuts } from "./cuts";
 import { clamp, curve, ease, mix, ramp, type Kit, type Take } from "./kit";
 import { word } from "./letters";
+import glyphs from "./glyphs.json";
 import { AIR, makeAir, TAIL, TOP, uNight } from "./night-sky";
 
 /**
@@ -17,32 +18,54 @@ const seal = (o: Object3D) => { const all: Mesh[] = []; o.traverse((m) => { if (
 const BEARING = [-8, 31, 70, 109], ME = 151;
 
 const solid = (paint: string, uniforms: Record<string, { value: unknown }>) => new ShaderMaterial({ uniforms: { ...uNight, ...uniforms }, transparent: true,
-  vertexShader: `varying vec3 vN,vW; varying vec2 vU; void main(){ vU=uv; vN=mat3(modelMatrix)*normal; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `varying vec3 vN,vW; varying vec2 vU; uniform float uShow,uTurn,uBig; ${AIR} void main(){
-    vec3 n=normalize(vN), d=normalize(vW-cameraPosition), c; float s=sin(uTurn), o=cos(uTurn); vec3 f=vec3(n.x*o+n.z*s,n.y,n.z*o-n.x*s); float up=clamp((vW.y-(${TOP.toFixed(2)}))/9.,0.,1.);
+  vertexShader: `varying vec3 vN,vW; varying vec2 vU; varying float vY; void main(){ vU=uv; vY=position.y; vN=mat3(modelMatrix)*normal; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: `varying vec3 vN,vW; varying vec2 vU; varying float vY; uniform float uShow,uTurn,uBig,uTall,uFace; ${AIR} void main(){
+    vec3 n=normalize(vN), d=normalize(vW-cameraPosition), c; float s=sin(uTurn), o=cos(uTurn); vec3 f=vec3(n.x*o+n.z*s,n.y,n.z*o-n.x*s); float up=clamp((vW.y-(${TOP.toFixed(2)}))/uTall,0.,1.), x=vW.x*o+vW.z*s;
     ${paint}
-    // The feet are lost in cloud, and what is far away dissolves into the sky behind it.
-    float x=vW.x*o+vW.z*s, heap=textureLod(uN,vec2(x*.0135+uT*.0009,.17),1.).r*.62+textureLod(uN,vec2(x*.047,.63),1.).r*.26+textureLod(uN,vec2(x*.13,vW.y*.09+.4),0.).r*.12, m=smoothstep(-.75*uBig,1.05*uBig,(${TOP.toFixed(2)})+(heap-.42)*5.0*uBig-vW.y);
-    c=mix(c,haze(d),.05+.09*(1.-up)); gl_FragColor=vec4(c,(1.-m)*uShow); if(gl_FragColor.a<.004) discard;${TAIL}}` });
-const STONE = `float key=max(0.,dot(f,normalize(vec3(-.42,.62,.66)))), top=max(0.,f.y), edge=max(0.,-f.x)*(1.-abs(f.z)), warm=max(0.,f.x);
-    vec3 light=hour(vec3(.80,.74,1.04),vec3(1.0,.86,1.02),mix(vec3(1.06,.74,.70),vec3(1.30,.92,.62),clamp(vW.y*.09+.35,0.,1.))), dark=hour(vec3(.085,.060,.260),vec3(.200,.130,.380),vec3(.420,.170,.270));
-    c=mix(dark,light,clamp(key*1.18+.02,0.,1.)*mix(.62,1.06,up)); c+=light*top*.22+hour(vec3(.30,.26,.60),vec3(.35,.2,.4),vec3(0.))*edge*.5+hour(vec3(0.),vec3(.25,.08,.06),vec3(.75,.34,.10))*warm*1.0;`;
-const GILT = `vec3 r=reflect(d,n); float g=.5+.5*r.y, band=smoothstep(.25,.95,g)*.75+pow(max(0.,dot(r,normalize(SUN+vec3(0.,.35,0.)))),6.)*.9; float lit=.5+.5*dot(f,normalize(vec3(.55,.70,.25))); c=mix(vec3(.105,.030,.032),vec3(.62,.255,.060),smoothstep(.25,.95,lit)); c+=vec3(1.25,.78,.34)*(pow(lit,14.)*.75+band*.07);`;
+    // The feet are lost in cloud, unevenly, with a few wisps drifting higher up.
+    float heap=textureLod(uN,vec2(x*.0135+uT*.0009,.17),1.).r*.62+textureLod(uN,vec2(x*.047,.63),1.).r*.26+textureLod(uN,vec2(x*.13,vW.y*.09+.4),0.).r*.12, high=vW.y-(${TOP.toFixed(2)}), m=1.-smoothstep(.12,.12+uBig*(.8+4.4*max(0.,heap-.36)),high);
+    c=mix(c,haze(d),.03+.07*(1.-up)); gl_FragColor=vec4(c,(1.-m)*uShow); if(gl_FragColor.a<.004) discard;${TAIL}}` });
+/** Lit from behind: a bright edge where the light comes over it, a face that falls into shade, a cool bounce from the clouds. */
+const STONE = `up=clamp(vY,0.,1.); float toSun=smoothstep(.40,.62,uDawn); vec3 lm=vec3(dot(MOON.xz,vec2(o,s))-.42,.80,.18), ls=vec3(dot(SUN.xz,vec2(o,s)),.42,.20); float side=1.-smoothstep(.86,1.,f.z), over=pow(max(0.,dot(f,normalize(mix(lm,ls,toSun)))),1.6)*side, along=clamp(x/uTall*.42+.5,0.,1.);
+    vec3 head=hour(vec3(.066,.046,.235),vec3(.070,.036,.190),mix(vec3(.150,.042,.150),vec3(.460,.145,.130),along)), foot=hour(vec3(.019,.013,.088),vec3(.022,.012,.085),mix(vec3(.052,.014,.078),vec3(.190,.046,.085),along));
+    c=mix(foot,head,smoothstep(.02,.98,up)); c*=mix(1.,.55,side*(1.-max(0.,f.y))); c+=hour(vec3(.045,.038,.100),vec3(.055,.030,.070),vec3(.12,.05,.04))*smoothstep(.16,.0,abs(fract((x+vW.y*.55)/(uTall*3.4)+.18)-.5))*(1.-side);
+    // Once the moon is behind us it falls on the faces, and later the first sun does.
+    c=mix(c,hour(vec3(.60,.55,1.02),vec3(.86,.66,1.02),vec3(1.12,.80,.66))*mix(.34,1.,smoothstep(-.05,.85,up)),uFace*(1.-side*.86));
+    c+=hour(vec3(1.75,1.62,2.30),vec3(2.00,1.10,1.40),vec3(1.85,.74,.17))*over; c+=hour(vec3(.13,.10,.36),vec3(.17,.08,.28),vec3(.26,.09,.12))*exp(-(vW.y-(${TOP.toFixed(2)}))/uTall*6.);`;
+const GILT = `float band=smoothstep(.25,.95,.5+.5*reflect(d,n).y), lit=.5+.5*dot(f,normalize(vec3(.62,.62,.20))), sun=max(0.,dot(f,normalize(vec3(.78,.22,.58)))), glint=smoothstep(0.,1.,vY/14.); c=mix(vec3(.045,.011,.022),vec3(.50,.170,.026),smoothstep(.38,.98,lit)); c+=vec3(1.0,.50,.14)*(pow(lit,14.)*.40+band*.03); c+=vec3(2.7,1.58,.60)*pow(sun,11.)*(.22+1.3*glint*glint)*uShow*uShow;`;
+
+/** A low drift of cloud in front of a word's feet. */
+const DRIFT = (uniforms: Record<string, { value: unknown }>) => new ShaderMaterial({ uniforms: { ...uNight, ...uniforms }, transparent: true, depthWrite: false,
+  vertexShader: `varying vec3 vW; varying vec2 vP; uniform float uWide; void main(){ vP=vec2((uv.x-.5)*uWide*1.9,uv.y*6.); vec4 w=modelMatrix*vec4(vP.x,vP.y,0.,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: `varying vec3 vW; varying vec2 vP; uniform float uShow,uBig,uWide,uSeed; ${AIR} void main(){
+    vec3 d=normalize(vW-cameraPosition); float x=vP.x+uSeed*37., y=vP.y-.3, t=uT*.0011, end=1.-smoothstep(.40,.93,abs(vP.x)/uWide);
+    float big=textureLod(uN,vec2(x*.0165+t,.21+uSeed*.13),1.).r, mid=textureLod(uN,vec2(x*.031+t*1.6,.66),1.).r, puff=textureLod(uN,vec2(x*.034+t*2.,y*.052+.3),1.).r, lift=textureLod(uN,vec2(x*.034+t*2.,y*.052+.345),1.5).r, H=(smoothstep(.36,.80,big)*3.3+mid*1.3-1.35)*uBig, in1=H-y+(puff-.55)*2.4*uBig;
+    float a=smoothstep(0.,1.9*uBig,in1)*smoothstep(-.2,1.1*uBig,y)*.90*end; if(a<.004) discard;
+    // Light from behind leaks through the thin tops.
+    vec3 c=haze(d)*(.84+1.5*(puff-lift))+hour(vec3(.24,.21,.50),vec3(.36,.18,.28),vec3(.48,.23,.11))*(1.-smoothstep(0.,2.2*uBig,in1)); gl_FragColor=vec4(c,a*uShow);${TAIL}}` });
+/** The word as a flat shape, for its shadow. One unit up is the height of a capital. */
+function stencil(text: string, width: number) {
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 256; const x = c.getContext("2d")!, set = glyphs as Record<string, { w: number; d: string }>; x.fillStyle = "#000"; x.fillRect(0, 0, 1024, 256); x.fillStyle = "#fff";
+  const cap = 1 / 686; x.setTransform((1024 / (width * 1.2)) * cap, 0, 0, (-256 / 1.6) * cap, 512, 256 * (1 - 0.3 / 1.6)); let at = -width / cap / 2 - 12; for (const l of text) { x.save(); x.translate(at, 0); x.fill(new Path2D(set[l].d)); x.restore(); at += set[l].w; }
+  const t = new CanvasTexture(c); t.anisotropy = 4; return t;
+}
 
 export default function make(kit: Kit): Take {
   const cut = cuts.night, world = kit.world, { dome, sheet } = makeAir(kit.phone); world.remove(world.children[0]); world.add(sheet, dome);
 
   const stand = (m: Mesh | Group, bearing: number, turn = 0) => { const a = bearing * DEG; m.position.set(Math.sin(a) * FAR, TOP - 0.6, -Math.cos(a) * FAR); m.rotation.y = -a + turn; world.add(m); return m; };
   const words = highlights.map((h, i) => {
-    const { geometry, width } = word(h.big, { depth: 0.36, bevel: 0.016, round: 3 }), turn = -0.2, u = { uShow: { value: 0 }, uTurn: { value: BEARING[i] * DEG - turn }, uBig: { value: 1 } }, m = new Mesh<BufferGeometry, ShaderMaterial>(geometry, solid(STONE, u));
-    seal(m); stand(m, BEARING[i], turn); return { m, width, u };
+    const { geometry, width } = word(h.big, { depth: 0.36, bevel: 0.026, round: 4 }), turn = -0.2, u = { uShow: { value: 0 }, uTurn: { value: BEARING[i] * DEG - turn }, uBig: { value: 1 }, uTall: { value: 10 }, uWide: { value: 10 }, uSeed: { value: i + 1 }, uFace: { value: i ? 0.92 : 0 } }, m = new Mesh<BufferGeometry, ShaderMaterial>(geometry, solid(STONE, u));
+    seal(m); stand(m, BEARING[i], turn);
+    const lap = new Mesh(new PlaneGeometry(1, 1), DRIFT(u)), a = m.rotation.y; lap.position.set(m.position.x + Math.sin(a) * 4.6, TOP, m.position.z + Math.cos(a) * 4.6); lap.rotation.y = a; lap.renderOrder = -0.5; lap.frustumCulled = false; world.add(lap);
+    return { m, lap, width, u, shape: stencil(h.big, width) };
   });
   // The portrait, in a frame made for a giant.
-  const face = new Group(), uMe = { uShow: { value: 0 }, uTurn: { value: ME * DEG }, uBig: { value: 1 } }, H = 14.6, W = H * 0.8, gilt = solid(GILT, uMe), map = { value: kit.picture(kit.art.artist) as Texture };
+  const face = new Group(), uMe = { uShow: { value: 0 }, uTurn: { value: ME * DEG }, uBig: { value: 1 }, uTall: { value: 15 } }, H = 14.6, W = H * 0.8, gilt = solid(GILT, uMe), map = { value: kit.picture(kit.art.artist) as Texture };
   const pic = new Mesh(new PlaneGeometry(W, H), solid(`c=pow(texture2D(map,vU).rgb,vec3(1.0))*mix(.80,1.06,vU.y);`, { ...uMe, map })); (pic.material as ShaderMaterial).fragmentShader = `uniform sampler2D map; ${(pic.material as ShaderMaterial).fragmentShader}`; pic.position.set(0, H / 2, 0.35); face.add(pic);
   const rect = (w: number, h: number) => [new Vector2(-w / 2, H / 2 - h / 2), new Vector2(w / 2, H / 2 - h / 2), new Vector2(w / 2, H / 2 + h / 2), new Vector2(-w / 2, H / 2 + h / 2)];
   // Two mouldings, one inside the other.
-  for (const [out, inn, z, deep, bev] of [[2.5, 0.75, -0.5, 0.5, 0.62], [0.8, -0.12, 0.1, 0.2, 0.26]]) { const o = new Shape(rect(W + out - bev * 2, H + out - bev * 2)); o.holes.push(new Path(rect(W + inn + bev * 2 - 0.75, H + inn + bev * 2 - 0.75))); const m = new Mesh(new ExtrudeGeometry(o, { depth: deep, bevelSize: bev, bevelThickness: bev, bevelSegments: 8, curveSegments: 1 }), gilt); m.position.z = z; face.add(m); }
+  for (const [out, inn, z, deep, bev] of [[2.5, 0.75, -0.5, 0.5, 0.62], [0.8, -0.12, 0, 0.2, 0.26]]) { const o = new Shape(rect(W + out - bev * 2, H + out - bev * 2)); o.holes.push(new Path(rect(W + inn + bev * 2 - 0.75, H + inn + bev * 2 - 0.75))); const m = new Mesh(new ExtrudeGeometry(o, { depth: deep, bevelSize: bev, bevelThickness: bev, bevelSegments: 8, curveSegments: 1 }), gilt); m.position.z = z; face.add(m); }
   seal(face); stand(face, ME); face.position.y = TOP + 1.1;
 
   // [time, x, y, z, bearing, pitch, lens]. Bearings only ever grow, so the pan never turns back.
@@ -67,11 +90,17 @@ export default function make(kit: Kit): Take {
       if (t < 3.4) kit.open(t, aim); else if (inside) kit.close(aim, ramp(t, END - 1.0, END + 0.1));
       else { kit.light(t < a ? 0 : dawn(t)[0]); if (tall) aim[6] += 10; kit.aim(aim, { near: 0.05, sway: mix(0.04, 0.5, ease(t, 3.4, 4.6)) * (1 - ease(t, m1, m1 + 0.4)) }); }
       const wide = 2 * FAR * Math.tan(((tall ? 51 : 41) / 2) * DEG) * (w / h);
-      words.forEach(({ m, width, u }, i) => {
-        const off = Math.abs(v[3] - BEARING[i]), k = Math.min(tall ? 8 : 11.2, (wide * (tall ? 0.84 : 0.68)) / width); m.scale.setScalar(k); u.uBig.value = Math.min(1, k / 9);
-        u.uShow.value = (i ? 1 - ease(off, 10, 21) : ramp(t, 3.3, 4.7) * (1 - ease(v[3] - BEARING[0], 10, 21))); m.visible = u.uShow.value > 0.004; m.position.y = TOP + u.uBig.value - k * 0.125 - (1 - u.uShow.value) * 1.6;
+      // While she's drinking her coffee, the moon comes up behind the house.
+      const rise = ramp(t, 1.2, 2.7), az = mix(-26.57, -11.4, rise) * DEG, el = mix(15.02, 9.7, rise) * DEG; uNight.uMoon.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el), mix(0.174, 0.19, rise));
+      let most = 0;
+      words.forEach(({ m, lap, width, u, shape }, i) => {
+        const off = Math.abs(v[3] - BEARING[i]), k = Math.min(tall ? 8.6 : [11.2, 13.6, 11.6, 16][i], (wide * (tall ? 0.84 : 0.68)) / width), show = i ? 1 - ease(off, 9, 24) : ramp(t, 3.3, 4.7) * (1 - ease(v[3] - BEARING[0], 9, 24)), foot = TOP + Math.min(1, k / 9) * 0.55 - k * 0.1;
+        m.scale.setScalar(k); u.uShow.value = ease(show, 0, 0.14); u.uBig.value = Math.min(1, k / 9); u.uTall.value = k; u.uWide.value = k * width; /* They rise out of the clouds, and sink back into them. */ const at = foot - (1 - show) * k * 1.04; m.position.y = at; m.visible = lap.visible = show > 0.004;
+        if (show > most && i < 2) { most = show; const r = m.rotation.y; uNight.uText.value = shape; uNight.uPlace.value.set(m.position.x, m.position.z, Math.cos(r), -Math.sin(r)); uNight.uCast.value.set(k * width, k, at, 0.96 * ease(show, 0.1, 0.75)); }
       });
-      uMe.uShow.value = ease(t, m0 - 1.15, m0 - 0.35) * (1 - ease(t, m1 + 0.1, m1 + 0.75)); face.visible = uMe.uShow.value > 0.004; face.scale.setScalar(tall ? 0.86 : 1.12);
+      if (!most) uNight.uCast.value.w = 0;
+      // Her portrait never sinks: it is standing there when the camera arrives, and stays behind when it leaves.
+      const met = ease(v[3], 110.5, 113) * (1 - ease(v[3], 186, 191)); uMe.uShow.value = met; face.visible = met > 0.004; face.scale.setScalar(tall ? 0.86 : 1.12);
       kit.show(world, 0.26);
     },
   };
