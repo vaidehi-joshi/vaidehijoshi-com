@@ -52,7 +52,7 @@ export function makeRoom(phone: boolean) {
   // Desk and what is on it
   B(1.9, 0.035, 0.56, wood, 0, 0.74, -0.38); for (const s of [-1, 1]) B(0.05, 0.44, 0.45, wood, s * 0.88, 0.51, -0.38);
   const lap = new Group(); lap.position.set(0.42, 0.76, -0.4); lap.rotation.y = 2.55; root.add(lap); const metal = std("#a9a3c4", 0.35, { metalness: 0.7 });
-  B(0.32, 0.012, 0.22, metal, 0, 0.006, 0, lap); const lid = new Group(); lid.position.set(0, 0.012, -0.11); lid.rotation.x = -0.32; lap.add(lid); B(0.32, 0.21, 0.008, metal, 0, 0.105, 0, lid);
+  B(0.32, 0.012, 0.22, std("#6f6991", 0.85, { metalness: 0.1 }), 0, 0.006, 0, lap); const lid = new Group(); lid.position.set(0, 0.012, -0.11); lid.rotation.x = -0.32; lap.add(lid); B(0.32, 0.21, 0.008, metal, 0, 0.105, 0, lid);
   const code = document.createElement("canvas"); code.width = 320; code.height = 210; { const x = code.getContext("2d")!; x.fillStyle = "#1a1238"; x.fillRect(0, 0, 320, 210); const c = ["#8b5cff", "#ffb45e", "#7fd4ff", "#efe9ff"]; for (let i = 0; i < 13; i++) { let l = 16 + (i % 4) * 14; for (let k = 0; k < 3; k++) { const w = 18 + rnd() * 60; x.fillStyle = c[Math.floor(rnd() * 4)]; x.fillRect(l, 14 + i * 14, w, 6); l += w + 8; } } }
   const ct = new CanvasTexture(code); ct.colorSpace = SRGBColorSpace; const scr = new Mesh(new PlaneGeometry(0.3, 0.19), new MeshBasicMaterial({ map: ct })); add(scr, 0, 0.105, 0.005, lid);
   const bk = ["#ff9f5a", "#7a5cff", "#efe6d6", "#c44f6b", "#3f7ad6", "#e8c069"];

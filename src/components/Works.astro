@@ -53,11 +53,14 @@ const thumbs = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, (
   // The wall drifts by on its own, slowly. Touch it and it waits for you.
   const run = (n: number) => {
     if (!wall.open) return; requestAnimationFrame(run); const dt = Math.min(0.05, (n - last) / 1000); last = n; wait = Math.max(0, wait - dt); const on = going && !held && !notes.open && !wait; pace += ((on ? 46 : 0) - pace) * (1 - Math.exp(-dt * 1.6));
-    if (Math.abs(track.scrollLeft - at) > 2) at = track.scrollLeft; if (pace > 0.5) { at += pace * dt; track.scrollLeft = at; }
+    if (!notes.open && Math.abs(track.scrollLeft - at) > 2) at = track.scrollLeft; if (pace > 0.5 && !notes.open) { at += pace * dt; track.scrollLeft = at; }
   };
   const set = (on: boolean) => { going = on; glide.textContent = on ? "Pause" : "Keep walking"; };
   const open = () => { if (wall.open) return; wall.showModal(); lock(); track.scrollLeft = at = 0; pace = 0; wait = 1.2; set(!still); glide.hidden = still; last = performance.now(); requestAnimationFrame(run); track.focus({ preventScroll: true }); };
-  const show = (i: number) => { current = (i + arts.length) % arts.length; notes.dataset.mode = "one"; arts.forEach((a, k) => (a.hidden = k !== current)); if (!notes.open) notes.showModal(); lock(); notes.scrollTop = 0; arts[current].querySelector<HTMLElement>("h3")!.focus({ preventScroll: true }); };
+  const show = (i: number) => { current = (i + arts.length) % arts.length; notes.dataset.mode = "one"; arts.forEach((a, k) => (a.hidden = k !== current)); if (!notes.open) notes.showModal(); lock(); notes.scrollTop = 0;
+    // Bring the picture you are reading about into the space beside the text.
+    const p = wall.open && track.querySelector<HTMLElement>(`[data-open="${arts[current].dataset.work}"]`); if (p && innerWidth > innerHeight * 0.9) { at = p.offsetLeft - Math.max(24, (innerWidth - notes.offsetWidth - p.offsetWidth) / 2); track.scrollTo({ left: at, behavior: still ? "instant" : "smooth" }); }
+    arts[current].querySelector<HTMLElement>("h3")!.focus({ preventScroll: true }); };
   const list = () => { notes.dataset.mode = "all"; arts.forEach((a) => (a.hidden = false)); notes.showModal(); lock(); notes.scrollTop = 0; };
   glide.addEventListener("click", () => set(!going)); $("[data-leave]").addEventListener("click", () => wall.close()); $("[data-close]").addEventListener("click", () => notes.close()); $("[data-prev]").addEventListener("click", () => show(current - 1)); $("[data-next]").addEventListener("click", () => show(current + 1));
   for (const e of ["wheel", "pointerdown", "keydown", "touchmove"]) track.addEventListener(e, () => (wait = 2.5), { passive: true });
@@ -78,7 +81,7 @@ const thumbs = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, (
   .label { display: grid; margin-top: 2rem; line-height: 1.45; font-weight: 450; color: #c3b9e6; } .label strong { font-size: 1.25rem; color: #fff; }
 
   .notes { --paper: #f6f1ff; --ink: #17103a; position: fixed; inset: 0 0 0 auto; margin: 0; width: min(44vw, 44rem); height: 100dvh; padding: 0 clamp(1.5rem, 3vw, 3.25rem) 3rem; overflow-y: auto; overscroll-behavior: contain; background: var(--paper); color: var(--ink); color-scheme: light; }
-  .notes::backdrop { background: rgb(8 5 28 / 0.55); } .notes[open] { animation: slide 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both; } @keyframes slide { from { transform: translateX(100%); } } .notes :focus-visible { outline-color: var(--ink); } .notes h3:focus { outline: none; }
+  .notes::backdrop { background: rgb(8 5 28 / 0.55); } .wall[open] ~ .notes::backdrop { background: linear-gradient(90deg, transparent, rgb(8 5 28 / 0.4)); } .notes[open] { animation: slide 0.75s cubic-bezier(0.2, 0.8, 0.2, 1) both; } @keyframes slide { from { transform: translateX(100%); } } .notes :focus-visible { outline-color: var(--ink); } .notes h3:focus { outline: none; }
   .bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 0.5rem; padding: 1.25rem 0 1rem; background: var(--paper); } .bar button { min-height: 2.875rem; padding: 0 1.25rem; border: 0; border-radius: 0.5rem; background: #e3daf8; color: var(--ink); } .bar .close { margin-left: auto; background: var(--ink); color: var(--paper); }
   .notes article[hidden] { display: none; } .notes article p { margin: 0; } .notes h3 { font-size: clamp(2.125rem, 3.7vw, 3.75rem); line-height: 0.95; margin: 0.35rem 0 0.6rem; }
   .when { font-weight: 600; color: #5b34d6; } .when span::before { content: ", "; } .role { font-size: 1.25rem; font-weight: 600; } .stat { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 0.75rem; margin-top: 1.5rem !important; font-size: 1.125rem; font-weight: 600; } .stat strong { font-size: clamp(3.5rem, 6.4vw, 6.25rem); line-height: 0.95; color: #5b34d6; letter-spacing: -0.05em; }

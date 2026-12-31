@@ -152,7 +152,7 @@ export function makeGirl() {
   const hands = new Mesh(sculpt(handSdf, [-0.11, -0.075, -0.095], [0.11, 0.045, 0.075], 0.0034), flat); hands.castShadow = true; mug.add(hands);
 
   // Sleeves: tubes re-bent every frame from shoulder to wrist.
-  const RINGS = 22, SIDES = 14;
+  const RINGS = 34, SIDES = 28;
   const arms = [-1, 1].map((s) => {
     const g = new BufferGeometry(), idx: number[] = [];
     g.setAttribute("position", new BufferAttribute(new Float32Array((RINGS + 1) * (SIDES + 1) * 3), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array((RINGS + 1) * (SIDES + 1) * 3), 3));
