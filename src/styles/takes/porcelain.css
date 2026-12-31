@@ -1,1 +1,2 @@
 /* porcelain: caption layout */
+@media (max-aspect-ratio: 9/10) { .film[data-take="porcelain"] .fact { bottom: 19vh; } }

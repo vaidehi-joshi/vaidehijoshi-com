@@ -1,1 +1,12 @@
-/* night: caption layout */
+/* night: captions sit on the clouds; the artist's words stand to the left of the portrait. */
+.film[data-take="night"] :is(.fact, .me, .end) { text-shadow: 0 1px 18px rgb(38 12 40 / 0.55), 0 0 60px rgb(38 12 40 / 0.35); }
+.film[data-take="night"] .fact { bottom: 8vh; }
+.film[data-take="night"] .cap.fact p { color: #f6f0ff; }
+.film[data-take="night"] .me { left: var(--edge); right: auto; }
+/* A little dusk behind the words, too soft to notice. */
+.film[data-take="night"] .fact::before { content: ""; position: absolute; z-index: -1; inset: -7rem 0 -8vh; background: linear-gradient(transparent, rgb(40 14 66 / 0.42)); }
+.film[data-take="night"] .me::before { content: ""; position: absolute; z-index: -1; inset: -60vh -26vw -60vh calc(var(--edge) * -1); background: linear-gradient(90deg, rgb(58 18 76 / 0.6), rgb(58 18 76 / 0.42) 45%, transparent); }
+@media (max-aspect-ratio: 9/10) {
+  .film[data-take="night"] .me { left: 1.25rem; right: 1.25rem; }
+  .film[data-take="night"] .me::before { inset: -7rem -1.25rem -6vh; background: linear-gradient(transparent, rgb(58 18 76 / 0.7) 7rem); }
+}

@@ -1,14 +1,14 @@
 [
-  { "id": "01", "commit": "c2726fc", "page": "/", "name": "Orbit", "about": "The first hero: agents passing work around, in pink and black." },
-  { "id": "02", "commit": "8e48efd", "page": "/options", "name": "Four toys", "about": "Four heroes to play with: particles, balloons, a black hole and shards." },
-  { "id": "03", "commit": "78bc0d3", "page": "/smash", "name": "Smash", "about": "Click the name and it breaks." },
-  { "id": "04", "commit": "1e55dd5", "page": "/smash", "name": "Violet smash", "about": "The same break in cool violet, choreographed." },
-  { "id": "05", "commit": "c692cf5", "page": "/smash", "name": "Fewer shards", "about": "Bigger pieces, plus a version that only cracks." },
-  { "id": "06", "commit": "9ca6f3c", "page": "/film", "name": "It's busy in here", "about": "The first film, and the favourite: a sip, a violet mind, the numbers, sunrise." },
-  { "id": "07", "commit": "e56aee5", "page": "/film", "name": "Into the coffee", "about": "The coffee breaks out and the resume becomes a painted gallery." },
-  { "id": "08", "commit": "a30d650", "page": "/film", "name": "Through her eye", "about": "The zoom into the eye, and scenes that melt into each other." },
-  { "id": "09", "commit": "1b65059", "page": "/film", "name": "Ellie moves in", "about": "The dog, the portrait, slower transitions, new lines." },
-  { "id": "10", "commit": "21b1ec2", "page": "/film", "name": "Highlights in the hall", "about": "The numbers stand in the museum. The walk becomes optional." },
-  { "id": "11", "commit": "0e0e13f", "page": "/film", "name": "Violet breakout", "about": "One camera path, with the violet space back around the numbers." },
-  { "id": "12", "commit": "0dd71f8", "page": "/film", "name": "Quiet museum", "about": "The breakout stays in the museum, steadier and slower." }
+  { "id": "01", "commit": "c2726fc", "page": "/", "name": "Orbit", "about": "Agents passing work along to each other, in pink and black.", "stills": [0, 0.217, 0.304, 0.478, 0.652, 0.913], "poster": 2 },
+  { "id": "02", "commit": "8e48efd", "page": "/options", "name": "Four toys", "about": "Chrome, a particle bug, a toy box and a black hole. Poke each one.", "stills": [0, 0.087, 0.304, 0.478, 0.696, 0.87], "poster": 3 },
+  { "id": "03", "commit": "78bc0d3", "page": "/smash", "name": "Smash", "about": "A mirrored head that shatters and comes back as something else.", "stills": [0, 0.087, 0.13, 0.261, 0.391, 0.565], "poster": 3 },
+  { "id": "04", "commit": "1e55dd5", "page": "/smash", "name": "Violet smash", "about": "The same break in cool violet, slower and choreographed.", "stills": [0, 0.13, 0.174, 0.261, 0.348, 0.609], "poster": 3 },
+  { "id": "05", "commit": "c692cf5", "page": "/smash", "name": "Fewer shards", "about": "Bigger pieces, and a second option that only breaks partway.", "stills": [0, 0.087, 0.13, 0.217, 0.609, 0.652], "poster": 5 },
+  { "id": "06", "commit": "9ca6f3c", "page": "/film", "name": "It's busy in here", "about": "The first film: one sip, a violet mind, three numbers, sunrise. The favourite so far.", "stills": [0, 0.208, 0.375, 0.52, 0.583, 0.955], "poster": 4 },
+  { "id": "07", "commit": "e56aee5", "page": "/film", "name": "Into the coffee", "about": "The way in is her coffee, and the resume becomes a painted gallery.", "stills": [0, 0.125, 0.251, 0.326, 0.543, 0.96], "poster": 4 },
+  { "id": "08", "commit": "a30d650", "page": "/film", "name": "Through her eye", "about": "The zoom into her eye, and scenes that melt into each other.", "stills": [0, 0.125, 0.167, 0.376, 0.585, 0.96], "poster": 3 },
+  { "id": "09", "commit": "1b65059", "page": "/film", "name": "Ellie moves in", "about": "The dog, her portrait, new lines and a slower way in.", "stills": [0, 0.083, 0.25, 0.417, 0.792, 0.96], "poster": 5 },
+  { "id": "10", "commit": "21b1ec2", "page": "/film", "name": "Highlights in the hall", "about": "The numbers stand in the middle of the museum. The walk becomes optional.", "stills": [0, 0.132, 0.439, 0.57, 0.746, 0.965], "poster": 3 },
+  { "id": "11", "commit": "0e0e13f", "page": "/film", "name": "Violet breakout", "about": "The violet space comes back around the numbers, on one camera path.", "stills": [0, 0.132, 0.43, 0.5, 0.75, 0.96], "poster": 3 },
+  { "id": "12", "commit": "0dd71f8", "page": "/film", "name": "Quiet museum", "about": "The breakout stays in the museum, steadier and slower.", "stills": [0, 0.125, 0.42, 0.542, 0.72, 0.96], "poster": 3 }
 ]

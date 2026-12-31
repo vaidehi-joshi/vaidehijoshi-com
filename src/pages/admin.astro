@@ -1,0 +1,106 @@
+---
+/** Local only: every version of the site on one page. Open it with `npm run variants`. Remove before launch. */
+import "@fontsource-variable/archivo/wdth.css";
+import "@fontsource-variable/hanken-grotesk/wght.css";
+import versions from "../../scripts/versions.json";
+import { cuts } from "../lab/takes/cuts";
+import "../styles/global.css";
+const fresh = Object.values(cuts).map((c) => ({ id: c.name, href: `/${c.name}`, title: c.title, name: "", about: c.about, poster: 3 }));
+const older = versions.map((v) => ({ id: v.id, href: `/variants/${v.id}${v.page}`, title: `Variant ${+v.id}`, name: v.name, about: v.about, poster: v.poster }));
+const kept = [
+  "The night window opens every film and the sunrise closes it.",
+  "No zoom into the eye, no whirlpool, no floating bits.",
+  "Fewer transitions, and all of them slow and smooth.",
+  "The highlights come first, then About the artist, then home.",
+  "The gallery is optional. It drifts past on its own and waits when you touch it.",
+  "Ellie is at the window, and “Materials” is now “Skills”.",
+  "The words are the ones Vaidehi picked, from the unmanaged dog to the second sip.",
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>All the variants | Vaidehi Joshi</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0b0820" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main id="main">
+      <section class="fresh" data-group="center">
+        <header>
+          <h1>All the variants</h1>
+          <p>Five new films, then the twelve versions before them. <span class="point">Point at one to see it move, and click to open it.</span><span class="tap">Tap one to open it.</span></p>
+        </header>
+        {fresh.map((v) => (
+          <a class="tile" href={v.href} data-tile>
+            <span class="screen"><span class="blank" aria-hidden="true">{v.title}</span><img src={`/variants/pictures/${v.id}/${v.poster}.jpg`} alt="" width="960" height="540" /><video src={`/variants/pictures/${v.id}/preview.mp4`} width="720" height="405" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video></span>
+            <span class="strip" aria-hidden="true">{[1, 2, 3, 4, 5, 6].map((n) => <span><img src={`/variants/pictures/${v.id}/${n}.jpg`} alt="" width="960" height="540" loading="lazy" /></span>)}</span>
+            <h2>{v.title}</h2>
+            <p>{v.about}</p>
+          </a>
+        ))}
+      </section>
+      <section class="older" aria-labelledby="older">
+        <h2 id="older">Earlier versions</h2>
+        <div class="sheet">
+          {older.map((v) => (
+            <a class="tile" href={v.href} data-tile>
+              <span class="screen"><span class="blank" aria-hidden="true">{v.title}</span><img src={`/variants/pictures/${v.id}/${v.poster}.jpg`} alt="" width="960" height="540" loading="lazy" /><video src={`/variants/pictures/${v.id}/preview.mp4`} width="720" height="405" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true"></video></span>
+              <h3>{v.title}</h3>
+              <p><strong>{v.name}.</strong> {v.about}</p>
+            </a>
+          ))}
+        </div>
+      </section>
+      <section class="kept">
+        <h2>What we kept from the notes</h2>
+        <ul>{kept.map((k) => <li>{k}</li>)}</ul>
+      </section>
+    </main>
+    <script>
+      // One preview moves at a time: the one under the pointer or in focus, otherwise the new film nearest the middle of the window.
+      const tiles = [...document.querySelectorAll<HTMLElement>("[data-tile]")], still = matchMedia("(prefers-reduced-motion: reduce)"), touch = matchMedia("(hover: none)"); let playing: HTMLElement | null = null, chosen: HTMLElement | null = null;
+      for (const i of document.querySelectorAll("img")) { const gone = () => i.remove(); if (i.complete && !i.naturalWidth) gone(); else i.addEventListener("error", gone); }
+      const play = (tile: HTMLElement | null) => {
+        if (tile === playing) return; const was = playing; playing = tile; if (was) { was.removeAttribute("data-on"); setTimeout(() => { if (playing !== was) was.querySelector("video")!.pause(); }, 500); }
+        const v = tile?.querySelector("video"); if (!tile || !v || still.matches) return; v.currentTime = 0; v.play().then(() => { if (playing === tile) tile.setAttribute("data-on", ""); }).catch(() => {});
+      };
+      const middle = () => {
+        if (!touch.matches && scrollY < 40) return tiles[0];
+        const list = touch.matches ? tiles : tiles.slice(0, document.querySelectorAll(".fresh .tile").length); let best: HTMLElement | null = null, far = Infinity;
+        for (const t of list) { const r = t.querySelector(".screen")!.getBoundingClientRect(); if (r.top < -r.height * 0.3 || r.bottom > innerHeight + r.height * 0.3) continue; const d = Math.hypot(r.top + r.height / 2 - innerHeight / 2, (r.left + r.width / 2 - innerWidth / 2) * 0.5); if (d < far - 1) { far = d; best = t; } } return best;
+      };
+      let wait = 0; const settle = (ms = 250) => { clearTimeout(wait); wait = window.setTimeout(() => play(chosen ?? middle()), ms); };
+      for (const t of tiles) { t.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") { chosen = t; settle(90); } }); t.addEventListener("pointerleave", () => { if (chosen === t) { chosen = null; settle(500); } }); t.addEventListener("focus", () => { if (t.matches(":focus-visible")) { chosen = t; settle(0); } }); t.addEventListener("blur", () => { if (chosen === t) { chosen = null; settle(500); } }); }
+      addEventListener("scroll", () => { if (!chosen) settle(); }, { passive: true }); addEventListener("pageshow", () => { chosen = null; playing = null; settle(600); }); document.addEventListener("visibilitychange", () => { if (document.hidden) play(null); else settle(); });
+    </script>
+  </body>
+</html>
+<style>
+  :global(html), :global(body) { background: #0b0820; }
+  main { --soft: #c5bce3; max-width: 124rem; margin-inline: auto; padding: clamp(1.5rem, 4vw, 4rem) clamp(1.25rem, 4vw, 4.5rem) clamp(3rem, 7vw, 6rem); color: #f8f2e8; }
+  h1, h2, h3, .blank { margin: 0; font-family: "Archivo Variable", sans-serif; font-weight: 850; font-stretch: 112%; letter-spacing: -0.035em; text-wrap: balance; } p { margin: 0; text-wrap: pretty; }
+  :focus-visible { outline: 3px solid #ffc27a; outline-offset: 0.5rem; border-radius: 2px; }
+
+  .fresh { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(2rem, 3.4vw, 4rem) clamp(1.25rem, 2.2vw, 2.5rem); }
+  header { align-self: center; } h1 { font-size: clamp(3rem, 7.4vw, 7.75rem); line-height: 0.88; margin-left: -0.04em; } header p { margin-top: clamp(1rem, 2vw, 2rem); max-width: 29rem; font-size: clamp(1.0625rem, 1.3vw, 1.3125rem); line-height: 1.45; color: var(--soft); }
+  .tap { display: none; } @media (hover: none) { .point { display: none; } .tap { display: inline; } }
+  .tile { display: block; color: inherit; text-decoration: none; }
+  .screen { position: relative; display: block; aspect-ratio: 16 / 9; overflow: hidden; background: linear-gradient(160deg, #2b1c6b, #150e3a 70%); } .screen :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .screen video { opacity: 0; transition: opacity 0.45s ease; } [data-on] video { opacity: 1; }
+  .strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 3px; } .strip span { display: block; aspect-ratio: 16 / 9; background: #150e3a; } .strip img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .blank { position: absolute; inset: auto auto 6% 5%; font-size: 1.25rem; line-height: 1; color: #46369a; } .fresh .blank { font-size: clamp(1.75rem, 3.4vw, 3.5rem); }
+  .tile:hover :is(h2, h3) { text-decoration: underline; text-decoration-thickness: 0.08em; text-underline-offset: 0.16em; }
+  .fresh h2 { margin-top: 1.1rem; font-size: clamp(1.625rem, 2.3vw, 2.5rem); line-height: 1; } .fresh .tile p { margin-top: 0.5rem; max-width: 36rem; font-size: clamp(1rem, 1.15vw, 1.1875rem); line-height: 1.45; color: var(--soft); }
+
+  .older { margin-top: clamp(4rem, 8vw, 8rem); } .older > h2, .kept h2 { font-size: clamp(1.75rem, 3vw, 3.25rem); line-height: 1; }
+  .sheet { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.75rem clamp(0.75rem, 1.2vw, 1.5rem); margin-top: clamp(1.25rem, 2vw, 2rem); }
+  .sheet h3 { margin-top: 0.7rem; font-size: 1.0625rem; line-height: 1.2; letter-spacing: -0.02em; } .sheet p { margin-top: 0.2rem; font-size: 0.9375rem; line-height: 1.4; color: var(--soft); } .sheet strong { font-weight: 650; color: #f8f2e8; }
+  .kept { margin-top: clamp(4rem, 8vw, 8rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1.5rem clamp(1.25rem, 4vw, 4rem); } .kept ul { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: clamp(1.25rem, 3vw, 3rem); font-size: 1.0625rem; line-height: 1.45; } .kept li { break-inside: avoid; margin-bottom: 1rem; }
+
+  @media (min-width: 1700px) { .fresh { grid-template-columns: repeat(3, minmax(0, 1fr)); } h1 { font-size: 6.75rem; } }
+  @media (max-width: 1100px) { .sheet { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 760px) { .fresh, .kept { grid-template-columns: minmax(0, 1fr); } h1 { font-size: min(19vw, 6rem); } .sheet { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kept ul { columns: 1; } }
+</style>

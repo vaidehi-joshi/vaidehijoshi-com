@@ -1,1 +1,7 @@
-/* water: caption layout */
+/* water: captions sit low on the left, clear of the reflected moon */
+@media (min-aspect-ratio: 9/10) {
+  .film[data-take="water"] .fact { left: var(--edge); right: auto; bottom: 8vh; width: max(27rem, 30vw); padding: 0; text-align: left; }
+  .film[data-take="water"] .cap.fact p { margin-inline: 0; }
+}
+@media (min-aspect-ratio: 9/10) { .film[data-take="water"] .me { width: min(31vw, 31rem); } }
+.film[data-take="water"] :is(.fact, .me) { text-shadow: 0 1px 18px rgb(12 5 32 / 0.55); }
