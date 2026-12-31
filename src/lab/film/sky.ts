@@ -1,4 +1,4 @@
-import { AlwaysDepth, BackSide, CubeCamera, HalfFloatType, LinearFilter, Mesh, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3, WebGLCubeRenderTarget, type Texture, type WebGLRenderer } from "three";
+import { BackSide, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector2, type Texture } from "three";
 
 export const NOISE = /* glsl */ `
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -42,24 +42,6 @@ export function dome() {
     fragmentShader: `uniform float uT,uDawn; varying vec3 vD; ${NOISE}${WORLD} void main(){ gl_FragColor=vec4(worldSky(normalize(vD),uT,uDawn),1.);${TAIL}}`,
   }));
   m.frustumCulled = false; m.renderOrder = 5; return m; // after the solid things, so hidden sky costs nothing
-}
-/** Deep violet space. Painted once into a cube, because it is far too heavy to work out every frame. */
-const NEBULA = /* glsl */ `vec3 nebula(vec3 d){ float t=0.;
-  vec3 w=d*2.1+vec3(0.,t*.012,t*.02); float a=fbm3(w), b=fbm3(w*1.7+a*2.6+4.); float v=smoothstep(.38,.86,b);
-  vec3 c=mix(vec3(.012,.008,.04),vec3(.17,.05,.46),v); c+=vec3(.42,.17,.95)*pow(v,3.)*.75; c+=vec3(.75,.30,.10)*pow(smoothstep(.45,.8,fbm3(w*1.3+11.)),2.)*.5;
-  return c; }
-`;
-export function makeSpace(renderer: WebGLRenderer, size: number) {
-  const target = new WebGLCubeRenderTarget(size, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter }), s = new Scene();
-  const m = new Mesh(new SphereGeometry(1, 32, 20), new ShaderMaterial({ side: BackSide, depthWrite: false, vertexShader: VERT, fragmentShader: `varying vec3 vD; ${NOISE}${NEBULA} void main(){ gl_FragColor=vec4(nebula(normalize(vD)),1.); }` }));
-  m.frustumCulled = false; s.add(m); new CubeCamera(0.1, 10, target).update(renderer, s); m.geometry.dispose(); m.material.dispose();
-  // Laid over the room: it burns through from `uF` outwards on the way in, and closes towards it on the way back.
-  const u = { uT: uSky.uT, uK: { value: 0 }, uBack: { value: 0 }, uF: { value: new Vector3(0, 0, -1) }, uNeb: { value: target.texture } };
-  const veil = new Mesh(new SphereGeometry(1, 48, 32), new ShaderMaterial({ uniforms: u, side: BackSide, transparent: true, depthFunc: AlwaysDepth, depthWrite: true, vertexShader: VERT.replace("p.xyww", "vec4(p.xy,p.w*.99999,p.w)"),
-    fragmentShader: `uniform float uT,uK,uBack; uniform vec3 uF; uniform samplerCube uNeb; varying vec3 vD; ${NOISE} void main(){ vec3 d=normalize(vD); float m=acos(clamp(dot(d,uF),-1.,1.))/1.4; m=min(1.,mix(m,1.-m,uBack)); float e=uK*1.75-max(0.,m)*.85-fbm3(d*5.)*.75; float a=smoothstep(0.,.16,e); if(a<.004) discard;
-      float w=uT*.006; vec3 r=vec3(cos(w)*d.x-sin(w)*d.z,d.y,sin(w)*d.x+cos(w)*d.z); vec3 c=textureCube(uNeb,vec3(-r.x,r.yz)).rgb; c+=(stars(d,60.)+stars(d,110.)*.7)*vec3(1.,.93,1.25)*.9;
-      float rim=(1.-smoothstep(.02,.24,e))*step(uK,.999); c+=mix(vec3(.45,.16,1.5),vec3(1.8,.75,.25),smoothstep(.1,.0,e))*rim*.9; gl_FragColor=vec4(c,a);${TAIL}}` })); veil.frustumCulled = false; veil.renderOrder = 2; veil.visible = false;
-  return { veil, u, dispose: () => target.dispose() };
 }
 /** Coffee with a spiral of cream, shared by the whirlpool and the mug. */
 export const coffeeMaterial = (radius: number, twist: number) => new ShaderMaterial({
