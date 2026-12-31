@@ -2,7 +2,7 @@ import { AdditiveBlending, BackSide, BoxGeometry, CanvasTexture, CircleGeometry,
 import { artist, highlights, jobs, projects, works, type Work } from "../../data/works";
 import { makeNumbers } from "./numbers";
 import { seeded } from "./sdf";
-import { coffeeMaterial, NOISE, uSky } from "./sky";
+import { coffeeMaterial, type makeSpace, NOISE, uSky } from "./sky";
 
 export const R = 10, H = 5.4, EYE = 2.05;
 type Slot = { kind: "work"; work: Work; index: number } | { kind: "hello" | "projects" | "artist" };
@@ -21,7 +21,7 @@ const big = (s: number) => `850 ${s}px "Archivo Variable", "Arial Black", sans-s
 /** Wraps text and returns the y below it. */
 function write(x: CanvasRenderingContext2D, s: string, font: string, color: string, a: number, y: number, max: number, lead: number) { x.font = font; x.fillStyle = color; let l = ""; for (const w of s.split(" ")) { if (l && x.measureText(l + " " + w).width > max) { x.fillText(l, a, y); y += lead; l = w; } else l = l ? l + " " + w : w; } x.fillText(l, a, y); return y + lead; }
 
-export function makeGallery(urls: Record<string, string>, phone: boolean) {
+export function makeGallery(urls: Record<string, string>, phone: boolean, space: ReturnType<typeof makeSpace>) {
   const scene = new Scene(), hall = new Group(), rnd = seeded(9), loader = new TextureLoader(); scene.background = new Color("#0d0610");
   const wallU = { uGap: { value: GAP }, uN: { value: slots.length } };
   hall.add(Object.assign(new Mesh(new CylinderGeometry(R, R, H, 160, 1, true), new ShaderMaterial({ side: BackSide, uniforms: wallU, vertexShader: `varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
@@ -72,16 +72,15 @@ export function makeGallery(urls: Record<string, string>, phone: boolean) {
   const sm = coffeeMaterial(5.05, 2.8); sm.side = DoubleSide; const surface = new Mesh(new CircleGeometry(5.05, 96).rotateX(Math.PI / 2), sm); surface.position.y = H + 2.4; scene.add(surface);
   const shaft = new Mesh(new CylinderGeometry(4.2, 5.4, H + 2.2, 64, 1, true), new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: {}, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`, fragmentShader: `varying vec2 vU; void main(){ gl_FragColor=vec4(vec3(1.,.55,.28)*.022*pow(max(0.,vU.y),1.5),1.); }` })); shaft.position.y = (H + 2.2) / 2; scene.add(shaft);
 
-  // The centrepiece, and a shade that lowers the lights on the walls behind it.
-  const numbers = makeNumbers(highlights.map((h) => h.big), phone); numbers.root.rotation.y = -angleOf(slots.length - 1); scene.add(numbers.root);
-  const shade = new Mesh(new CylinderGeometry(R - 0.45, R - 0.45, H * 2, 64, 1, true), new MeshBasicMaterial({ color: "#0b0509", transparent: true, opacity: 0, side: BackSide, depthWrite: false })); shade.renderOrder = 0.5; scene.add(shade);
+  // The centrepiece, and the space the room dissolves into around it.
+  const numbers = makeNumbers(highlights.map((h) => h.big), phone); numbers.root.rotation.y = -angleOf(slots.length - 1); scene.add(numbers.root, space.veil); space.u.uF.value.set(Math.sin(angleOf(slots.length - 1)), 0, -Math.cos(angleOf(slots.length - 1)));
   const drops = new InstancedMesh(new SphereGeometry(1, 16, 12), new MeshPhysicalMaterial({ roughness: 0.1, clearcoat: 1 }), 46), o = new Object3D(), col = new Color(), dp = [...Array(46)].map((_, i) => { drops.setColorAt(i, col.set(rnd() < 0.25 ? "#f3ddb8" : "#5a2810")); const a = rnd() * 6.28, r = 1.2 + rnd() * 3; return [Math.cos(a) * r, 2.6 + rnd() * 4.6, Math.sin(a) * r, 0.03 + rnd() ** 3 * 0.17, rnd() * 6]; }); scene.add(drops);
   const sky = new HemisphereLight("#ffc99a", "#3a1a2a", 1.1), key = new DirectionalLight("#ffd2a0", 1.8); key.position.set(1, 6, 1); scene.add(sky, key);
 
   let asked = false;
   return { scene, pics,
-    /** Which highlight the bits spell, and how far the lights are down. */
-    spell(stage: number, dim: number) { numbers.set(stage); shade.material.opacity = dim * 0.9; shade.visible = dim > 0.005; },
+    /** Which highlight the bits spell, and how much of the room has given way to space. */
+    spell(stage: number, k: number, back: boolean, t: number) { numbers.set(stage, k, t); space.u.uK.value = k; space.u.uBack.value = +back; space.veil.visible = k > 0.001; hall.visible = mirror.visible = k < 1; sky.color.lerpColors(WARM[0], COOL[0], k); sky.groundColor.lerpColors(WARM[1], COOL[1], k); key.color.lerpColors(WARM[2], COOL[2], k); },
     /** Textures are only fetched once someone starts scrolling towards the room. */
     load(ready: (t: Texture) => void, done?: () => void) { if (asked) return; asked = true; pics.forEach((p, i) => loader.load(urls[works[i]?.id ?? "artist"], (t) => { t.colorSpace = SRGBColorSpace; t.anisotropy = 8; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; ready(t); p.u.map.value = t; p.u.uShow.value = done ? 1 : 0.001; done?.(); })); },
     tick(t: number, dt: number, focus: number, hover: number) {
@@ -90,4 +89,6 @@ export function makeGallery(urls: Record<string, string>, phone: boolean) {
     } };
 }
 const SIZES: Record<string, number> = { realfast: 1360 / 1040, neoscale: 1, intrax: 0.8, "neoscale-intern": 1, walmart: 1.48, optimum: 1.36, "walmart-intern": 1040 / 1240, shorts: 820 / 1400, clothverse: 1360 / 1040, chores: 1, garage: 1420 / 980, artist: 0.8 };
+/** Room light, and the light out in space: sky, ground, key. */
+const WARM = ["#ffc99a", "#3a1a2a", "#ffd2a0"].map((c) => new Color(c)), COOL = ["#a18cff", "#ff9350", "#dcd0ff"].map((c) => new Color(c));
 const SHADOW = new ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`, fragmentShader: `varying vec2 vU; void main(){ vec2 d=min(vU,1.-vU); float a=smoothstep(0.,.2,d.x)*smoothstep(0.,.2,d.y); gl_FragColor=vec4(.02,.004,.02,a*.6); }` });
