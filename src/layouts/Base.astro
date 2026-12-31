@@ -5,6 +5,8 @@ import "../styles/global.css";
 import displayFont from "@fontsource/rozha-one/files/rozha-one-latin-400-normal.woff2?url";
 import { site } from "../data/site";
 
+/** The font of the biggest words on the page, fetched early. */
+const { font = displayFont } = Astro.props as { font?: string };
 const url = new URL(Astro.url.pathname, Astro.site);
 ---
 <!doctype html>
@@ -17,7 +19,7 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <meta name="theme-color" content="#0e0a12" />
     <link rel="canonical" href={url} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" href={displayFont} as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={url} />
     <meta property="og:title" content={site.title} />
