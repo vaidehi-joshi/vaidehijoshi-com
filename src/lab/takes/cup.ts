@@ -1,7 +1,7 @@
 import { CircleGeometry, type Mesh, type MeshPhysicalMaterial, type Scene, ShaderMaterial, Vector3, type BufferGeometry } from "three";
 import { makeAir, uAir } from "./clouds";
 import { COFFEE_FRAG, COFFEE_VERT, cup, dawnOnCup, DISC } from "./cup-shaders";
-import { makeTable } from "./cup-table";
+import { makeTable, type Cloudy } from "./cup-table";
 import type { Cut } from "./cuts";
 import { clamp, curve, ease, HOME, mix, OPEN, ramp, type Kit, type Take } from "./kit";
 
@@ -12,7 +12,7 @@ export const BALL = Math.tan(DISC), LENS = 50;
 const RAD = Math.PI / 180, LOW = 0.03, HIGH = 4;
 
 /** What lies between the two cups. */
-export interface Middle { scene: Scene; /** From IN to the cut's out. It has to start and end on the coffee's own picture, see `hold`. */ draw(t: number): void }
+export interface Middle { scene: Scene; /** From IN to the cut's out. It has to start and end on the coffee's own picture, see `hold`. */ draw(t: number): void; /** More scenes to get ready before anyone scrolls. */ scenes?: Scene[]; /** Clouds that turn into her foam, see cup-table. Without it, OUT is the coffee's own picture. */ foam?: Cloudy }
 export interface Sky { /** The clouds and the sky, without the house. */ scene: Scene; /** Draw the clouds for where the camera is now. Call it after aiming and before showing; skip it while none are in the picture. */ clouds(): void; /**
    * Point the ball: how high above the horizon and how far round (degrees), and how big (1 is as in the coffee).
    * In the coffee's picture the camera has to look straight at it, at least 30 degrees up so no cloud is in sight.
@@ -42,7 +42,7 @@ export function throughTheCup(kit: Kit, cut: Cut, make: (sky: Sky) => Middle): T
   // Close on the sip, face and mug together. Then she lowers the mug and the camera goes with it, over the rim and down: [time, distance, angle above the table, how far above the mug to look, field of view].
   const over = curve([[1.9, 1.45, 6, 0.02, 32], [2.35, 0.62, 5, 0.05, 34], [2.7, 0.33, 6, 0.035, 36], [3.0, 0.2, 20, 0.008, 38], [3.3, 0.155, 44, 0, 41], [3.75, 0.11, 72, 0, 46], [IN, LOW, 90, 0, LENS]]), mid = new Vector3(), up = new Vector3(), dir = new Vector3(), plume = kit.world.children.find((o) => ((o as Mesh).material as ShaderMaterial | undefined)?.uniforms?.uA) as Mesh<BufferGeometry, ShaderMaterial>;
   // Home: first only the sun in the window, then the camera draws back into the room without turning, so the sun never moves.
-  const table = makeTable(kit, { over: OUT, bill: OUT + 0.85, leave: LEAVE, low: LOW, span: HIGH / LOW }), away = curve([[LEAVE, 0.07, 0.03, 1.72], [LEAVE + 1.0, 0.07, 0.03, 1.72], [cut.length - 0.3, 0, 0, 0]]);
+  const away = curve([[LEAVE, 0.07, 0.03, 1.72], [LEAVE + 1.0, 0.07, 0.03, 1.72], [cut.length - 0.3, 0, 0, 0]]);
   const home = (t: number) => { const [x, y, z] = away(t); kit.close(HOME.map((v, i) => v + [x, y, z, x, y, z, 0][i]), 1); };
   /** The disc seen in the coffee stays a comfortable size for the mug until we are close, then stays put, like the real one. */
   const mug = () => { kit.coffee.getWorldPosition(coffeeU.uMid0.value); const h = Math.max(LOW, kit.cam.position.distanceTo(coffeeU.uMid0.value)), wide = Math.atan(0.0408 / h); coffeeU.uR.value = Math.min(DISC, wide * 0.42); coffeeU.uBrew.value = ease(h, 0.05, 0.3); };
@@ -54,10 +54,10 @@ export function throughTheCup(kit: Kit, cut: Cut, make: (sky: Sky) => Middle): T
     ball(high, round, size) { const e = high * RAD, a = round * RAD; uAir.uMoon.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e), BALL * size); uAir.uSun.value.set(uAir.uMoon.value.x, uAir.uMoon.value.y, uAir.uMoon.value.z); },
     coffee(k) { uAir.uCup.value = k; },
     hour(d) { dawnOnCup(d); kit.light(d); },
-  });
+  }), table = makeTable(kit, { over: OUT, bill: OUT + 0.85, leave: LEAVE, low: LOW, span: HIGH / LOW }, middle.foam);
 
   return {
-    scenes: [kit.world, middle.scene, air.ray, table.scene],
+    scenes: [kit.world, middle.scene, air.ray, table.scene, ...(middle.scenes ?? [])],
     draw(t) {
       if (still && Math.abs(t - cut.me[0] - 0.3) < 0.01) t = LEAVE - 0.3; // one picture of this part: the finished one
       const { tall } = kit.size; cup.uDir.value.set(0, 1, 0); ring(0, IN - 0.55, 1.5, t, 0.0045); ring(1, OUT - 0.45, 1.3, t, 0.004);

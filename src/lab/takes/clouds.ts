@@ -44,6 +44,8 @@ function lumps() {
   const t = new Data3DTexture(out, N, N, N); t.format = RedFormat; t.wrapS = t.wrapT = t.wrapR = RepeatWrapping; t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.unpackAlignment = 1; t.needsUpdate = true; return t;
 }
 
+/** The lumps, for films that build their own clouds. Made by `makeAir`. */
+export const uLump = { value: null as Data3DTexture | null };
 export const uAir = { ...cup, uT: uSky.uT, uDawn: uSky.uDawn, uN: { value: null as DataTexture | null },
   /** 1: moon and sun are one ball in one place, and it looks exactly like the one in her coffee. 0: two of them, moon over the roof, sun out of the window. */ uOne: { value: 0 },
   /** 1: the sky is what the coffee shows when you look straight down into it. Only while the ball is in the middle of the picture and no cloud is. */ uCup: { value: 0 },
@@ -51,7 +53,8 @@ export const uAir = { ...cup, uT: uSky.uT, uDawn: uSky.uDawn, uN: { value: null 
   /** Where the moon is, and how big it looks (the tangent of its radius). */ uMoon: { value: new Vector4(-0.432, 0.2592, -0.864, 0.172) },
   /** The sun comes up from behind the clouds. */ uSun: { value: new Vector3(-0.1287, 0.0545, 0.9902) },
   /** The word whose shadow is lying on the clouds: its shape, where it stands (x, z, cos, sin) and its width, height, foot and strength. */
-  uText: { value: null as Texture | null }, uPlace: { value: new Vector4(0, 0, 1, 0) }, uCast: { value: new Vector4(1, 1, 0, 0) }, /** How dark the soft pool of shade under that word is, 0 to 1. It sets pale letters off against bright cloud. */ uPool: { value: 0 } };
+  uText: { value: null as Texture | null }, uPlace: { value: new Vector4(0, 0, 1, 0) }, uCast: { value: new Vector4(1, 1, 0, 0) }, /** How dark the soft pool of shade under that word is, 0 to 1. It sets pale letters off against bright cloud. */ uPool: { value: 0 },
+  /** Small folds on the clouds close to the camera, this many metres deep, for flying low over them. 0: none, and they cost nothing. */ uFine: { value: 0 } };
 /** One sky for everything in the film: night, blue hour, sunrise. The clouds and the letters borrow their colours from it. */
 export const AIR = /* glsl */ `
 
@@ -106,12 +109,12 @@ float shade(vec3 p){
 `;
 
 /** The clouds themselves: a real volume, walked through ray by ray. Big heads from a flat map, and folds and lumps in all three directions on top. */
-const VOLUME = (steps: number) => /* glsl */ `precision highp sampler3D; varying vec3 vD; uniform vec3 uEye; uniform sampler3D uLump; ${AIR}
+const VOLUME = (steps: number) => /* glsl */ `precision highp sampler3D; varying vec3 vD; uniform vec3 uEye; uniform sampler3D uLump; uniform float uFine; ${AIR}
 vec2 drift2(vec2 p){ return p+uT*vec2(.10,.05); }
 /** How high the heads reach over this spot. */
 float heads(vec2 p, float l){ float far=length(p-uSwell.xy), ring=(far-uSwell.z)/10.; p=drift2(p); float w=textureLod(uN,p*.0036,max(0.,l-2.)).g, a=textureLod(uN,p*.006+.37,max(0.,l-1.)+1.).r, v=1.-clamp(w*.55+a*.85,0.,1.); v*=1.-uSwell.w*exp(-ring*ring); return ${TOP.toFixed(2)}-.5-v*22.; }
 /** Metres of cloud above this point's skin: below zero is open air. */
-float inside(vec3 p, float h, float l){ vec3 q=p; q.xz=drift2(p.xz); q.y+=uT*.02; float big=textureLod(uLump,q*.018,l).r, small=textureLod(uLump,q*.065+.3,l+1.).r; return h-p.y+(big-.55)*10.+(small-.55)*3.; }
+float inside(vec3 p, float h, float l){ vec3 q=p; q.xz=drift2(p.xz); q.y+=uT*.02; float big=textureLod(uLump,q*.018,l).r, small=textureLod(uLump,q*.065+.3,l+1.).r; float m=h-p.y+(big-.55)*10.+(small-.55)*3.; if(uFine>0.&&l<.5&&abs(m)<2.) m+=(textureLod(uLump,q*.19+.6,l*2.).r-.5)*uFine*(1.-2.*l); return m; }
 void main(){
   vec3 d=normalize(vD); if(d.y>-.0015){ gl_FragColor=vec4(haze(d),1.); return; }
   float high=${(TOP + 0.6).toFixed(2)}, s=(uEye.y-high)/-d.y, jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), left=1., seen=0.; vec3 sum=vec3(0.), B=uOne<.5&&uDawn>.5?SUN:MOON, L=normalize(vec3(B.x,max(B.y,.0)+.2,B.z)); // whichever of the two is up
@@ -132,12 +135,12 @@ void main(){
 
 /** Sky, clouds and a second scene with only those two. `render` has to run before anything that shows them. */
 export function makeAir(kit: Kit) {
-  uAir.uN.value = cotton();
+  uAir.uN.value = cotton(); uLump.value = lumps();
   const dome = new Mesh(new SphereGeometry(1, 32, 20), new ShaderMaterial({ uniforms: uAir, side: BackSide, depthWrite: false,
     vertexShader: `varying vec3 vD; void main(){ vD=(modelMatrix*vec4(position,0.)).xyz; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(vD,1.); gl_Position=p.xyww; }`,
     fragmentShader: `varying vec3 vD; ${AIR} void main(){ vec3 d=normalize(vD), c=vec3(0.); if(uCup<1.) c=air(d); if(uCup>0.) c=mix(c,inCup(d),uCup); gl_FragColor=vec4(c,1.);${TAIL}}` })); dome.frustumCulled = false; dome.renderOrder = 5;
   // Clouds are soft, so half the pixels are plenty. They are drawn on their own first, then laid over a flat sheet that sits where the cloud tops are.
-  const half = kit.target(0.5), view = { uInv: { value: new Matrix4() }, uCam: { value: new Matrix4() }, uEye: { value: new Vector3() }, uLump: { value: lumps() } }, ray = new Scene(), quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { ...uAir, ...view }, depthTest: false, depthWrite: false, vertexShader: `uniform mat4 uInv,uCam; varying vec3 vD; void main(){ vec4 v=uInv*vec4(position.xy,1.,1.); vD=(uCam*vec4(v.xyz/v.w,0.)).xyz; gl_Position=vec4(position.xy,1.,1.); }`, fragmentShader: VOLUME(kit.phone ? 48 : 80) })); quad.frustumCulled = false; ray.add(quad);
+  const half = kit.target(0.5), view = { uInv: { value: new Matrix4() }, uCam: { value: new Matrix4() }, uEye: { value: new Vector3() }, uLump }, ray = new Scene(), quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { ...uAir, ...view }, depthTest: false, depthWrite: false, vertexShader: `uniform mat4 uInv,uCam; varying vec3 vD; void main(){ vec4 v=uInv*vec4(position.xy,1.,1.); vD=(uCam*vec4(v.xyz/v.w,0.)).xyz; gl_Position=vec4(position.xy,1.,1.); }`, fragmentShader: VOLUME(kit.phone ? 48 : 80) })); quad.frustumCulled = false; ray.add(quad);
   const sheet = new Mesh(new PlaneGeometry(760, 760).rotateX(-Math.PI / 2), new ShaderMaterial({ uniforms: { tClouds: { value: half.texture }, uRes: { value: kit.size.px as Vector2 } }, vertexShader: `void main(){ vec4 w=modelMatrix*vec4(position,1.); gl_Position=projectionMatrix*viewMatrix*w; }`, fragmentShader: `uniform sampler2D tClouds; uniform vec2 uRes; void main(){ vec2 p=gl_FragCoord.xy, e=vec2(1.2,-1.2); vec3 c=vec3(0.); c+=texture2D(tClouds,(p+e.xx)/uRes).rgb; c+=texture2D(tClouds,(p+e.xy)/uRes).rgb; c+=texture2D(tClouds,(p+e.yx)/uRes).rgb; c+=texture2D(tClouds,(p+e.yy)/uRes).rgb; gl_FragColor=vec4(c*.25,1.); }` })); sheet.position.y = TOP; sheet.renderOrder = 4; sheet.frustumCulled = false;
   /** The same sky and clouds without the house, for everything that happens between the two cups. */
   const scene = new Scene(), floors: Mesh[] = [sheet]; for (const m of [sheet, dome]) { const copy = new Mesh(m.geometry, m.material); copy.position.copy(m.position); copy.renderOrder = m.renderOrder; copy.frustumCulled = false; scene.add(copy); if (m === sheet) floors.push(copy); }

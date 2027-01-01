@@ -1,1 +1,6 @@
-/* redeye */
+/* redeye: the caption lies on the clouds under the figure, over a little extra night so it always reads. */
+.film[data-take="redeye"] .fact { bottom: 7vh; text-shadow: 0 1px 14px rgb(14 6 40 / 0.75), 0 0 40px rgb(14 6 40 / 0.5); }
+.film[data-take="redeye"] .cap.fact p { color: #f6f0ff; }
+.film[data-take="redeye"] .fact::before { content: ""; position: absolute; z-index: -1; inset: -3.5rem 0 -7vh; background: radial-gradient(60% 100% at 50% 100%, rgb(18 7 46 / 0.6), rgb(18 7 46 / 0.32) 45%, transparent); }
+/* Short windows: one line under the heading, so the figure keeps some air below its feet. */
+@media (min-aspect-ratio: 9/10) and (max-height: 700px) { .film[data-take="redeye"] .fact { bottom: 5vh; } .film[data-take="redeye"] .fact::before { inset-block: -3rem -5vh; } .film[data-take="redeye"] .cap.fact p { max-width: 52rem; margin-top: 0.5rem; } }

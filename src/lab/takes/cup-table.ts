@@ -88,10 +88,18 @@ void main(){
   // At first it is simply the reflected sun, spreading.
   top=mix(mix(uLow,uDisc,smoothstep(-.9,.5,p.y/max(uWide,.1)))*.72,top,smoothstep(.12,.92,uMilk)); c=mix(c,top,milk*smoothstep(0.,.07,uMilk)); gl_FragColor=vec4(c,1.); }`;
 
+/** The same foam, for a film whose clouds turn into it: the clouds lie on it as they are, then their folds are the darker milk, then those make way for her. */
+const CLOUDY = FOAM.replace("uniform float uSpan", "uniform sampler2D uSky; uniform vec2 uSkyPx; uniform float uAsSky,uAsInk; uniform float uSpan").replace("void main(){", `void main(){
+  vec2 e0=vec2(1.2,-1.2), p0=gl_FragCoord.xy; vec3 sky0=(texture2D(uSky,(p0+e0.xx)/uSkyPx)+texture2D(uSky,(p0+e0.xy)/uSkyPx)+texture2D(uSky,(p0+e0.yx)/uSkyPx)+texture2D(uSky,(p0+e0.yy)/uSkyPx)).rgb*.25;`)
+  .replace("  float n1=fbm3o(", "  float fold=smoothstep(.60,.10,dot(sky0,vec3(.3,.5,.2))); ink=mix(ink,fold*.62,uAsInk);\n  float n1=fbm3o(").replace("gl_FragColor=vec4(c,1.); }", "c=mix(c,sky0*mix(1.,rim,1.-uAsSky),uAsSky); gl_FragColor=vec4(c,1.); }");
+
 const LID = /* glsl */ `uniform sampler2D uStill; uniform vec3 uSun; uniform vec2 uRes; void main(){ vec2 s=gl_FragCoord.xy/uRes; float d=length((s*2.-1.)*vec2(uRes.x/uRes.y,1.)-uSun.xy), a=smoothstep(uSun.z*.42,uSun.z+.002,d); if(a<.003) discard; gl_FragColor=vec4(texture2D(uStill,s).rgb,a); }`;
 
+/** For a film whose clouds become her foam: a picture as big as the screen, drawn again every frame through the table's own camera until the foam has taken over. */
+export interface Cloudy { map: Texture; /** How many screens it takes until they are gone. */ last: number; draw(cam: PerspectiveCamera, t: number): void }
+
 /** Her cup on a table in the early light, and what she always has. It starts out as the sky and ends up as the sun. */
-export function makeTable(kit: Kit, when: { /** The sky turns out to be coffee. */ over: number; /** The paper arrives. */ bill: number; /** The cup sets off to become the sun. */ leave: number; /** How high above the coffee we start, and how wide the coffee pretends to be. */ low: number; span: number }) {
+export function makeTable(kit: Kit, when: { /** The sky turns out to be coffee. */ over: number; /** The paper arrives. */ bill: number; /** The cup sets off to become the sun. */ leave: number; /** How high above the coffee we start, and how wide the coffee pretends to be. */ low: number; span: number }, cloudy?: Cloudy) {
   const RAD = Math.PI / 180, scene = new Scene(), cam = new PerspectiveCamera(50, 1, 0.004, 20), up = new Vector3(0, 0, -1), bill = kit.part("receipt"), light = { SUNWARD: { value: new Vector2(0.76, -0.65) }, uDusk: { value: 0 }, uBars: { value: new Vector4(3.35, 4.6, 2.15, 3.2) } };
   const turn = 0.6, along = [[1.05, 1.74], [1.3, 1.78], [1.5, 1.55], [1.54, 1.18], [1.4, 0.84], [1.18, 0.64], [1.02, 0.6]].map(([r, y]) => new Vector3(Math.cos(turn) * r, Math.sin(turn) * r, y));
   const uGrain = { value: makeGrain(kit.renderer) }, paper = { uPaper: { value: new Vector4(9, 0, 1, 1) }, uTilt: { value: new Vector2(1, 0) } };
@@ -99,8 +107,8 @@ export function makeTable(kit: Kit, when: { /** The sky turns out to be coffee. 
   const clay = new ShaderMaterial({ uniforms: light, vertexShader: VERT, fragmentShader: CLAY, side: DoubleSide });
   const wall = new SplineCurve([[0.036, -DEEP + 0.0004], [0.0405, -DEEP + 0.003], [0.0438, -0.05], [0.045, -0.012], [0.0453, LIP - 0.0032], [0.0448, LIP - 0.0006], [0.0436, LIP], [0.0424, LIP - 0.0008], [0.0416, LIP - 0.003], [0.0412, -0.004]].map(([x, y]) => new Vector2(x, y)));
   scene.add(new Mesh(new LatheGeometry(wall.getPoints(72), 160), clay), new Mesh(new TubeGeometry(new CatmullRomCurve3(along.map((v) => new Vector3(v.x * R, v.z * R - DEEP, v.y * R))), 60, 0.0044, 18), clay));
-  const foamU = { ...cup, ...light, uGrain, uMap: { value: kit.picture(foamUrl) as Texture }, uSpan: { value: when.span }, uR: { value: DISC }, uBrew: { value: 0 }, uMilk: { value: 0 }, uWide: { value: 0 }, uSwirl: { value: 1 }, uGold: { value: 0 } };
-  scene.add(new Mesh(new CircleGeometry(0.0415, 160).rotateX(-Math.PI / 2), new ShaderMaterial({ uniforms: foamU, vertexShader: VERT, fragmentShader: FOAM })));
+  const foamU = { ...cup, ...light, uGrain, uMap: { value: kit.picture(foamUrl) as Texture }, uSpan: { value: when.span }, uR: { value: DISC }, uBrew: { value: 0 }, uMilk: { value: 0 }, uWide: { value: 0 }, uSwirl: { value: 1 }, uGold: { value: 0 }, uSky: { value: cloudy?.map ?? null }, uSkyPx: { value: kit.size.px as Vector2 }, uAsSky: { value: 0 }, uAsInk: { value: 0 } };
+  scene.add(new Mesh(new CircleGeometry(0.0415, 160).rotateX(-Math.PI / 2), new ShaderMaterial({ uniforms: foamU, vertexShader: VERT, fragmentShader: cloudy ? CLOUDY : FOAM })));
   const shot = kit.target(), lid = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { uStill: { value: shot.texture }, uSun: { value: new Vector3() }, uRes: { value: kit.size.px } }, transparent: true, depthTest: false, depthWrite: false, vertexShader: `void main(){ gl_Position=vec4(position.xy,0.,1.); }`, fragmentShader: LID })); lid.frustumCulled = false; lid.renderOrder = 999; lid.visible = false; kit.world.add(lid);
 
   // Where the cup rests in the frame: middle and radius, in halves of the screen's height. The paper is exactly as big as the words on it.
@@ -126,6 +134,7 @@ export function makeTable(kit: Kit, when: { /** The sky turns out to be coffee. 
       if (t > leave) { home(t); sun.set(-0.13, 0.055, 1).normalize().multiplyScalar(60).add(kit.cam.position).project(kit.cam); const sr = Math.tan(0.057) / Math.tan((kit.cam.fov / 2) * RAD); x = mix(x, (sun.x * w) / h, off); y = mix(y, sun.y, off); r = Math.exp(mix(Math.log(r), Math.log(sr), off)); }
       const far = look(x, y, r, lens, 0.03 * ease(t, over + 0.5, over + 1.5) * (1 - off));
       const milk = ease(t, over, over + 0.55), wide = (far * Math.tan(DISC)) / R; foamU.uBrew.value = ease(t, over, over + 0.5); foamU.uMilk.value = milk; foamU.uWide.value = mix(Math.min(wide, 1.1), 1.35, ramp(t, over + 0.1, over + 1.2)); foamU.uSwirl.value = Math.max(1 - ramp(t, over + 0.45, over + 1.75), 0.9 * ramp(t, leave + 0.05, leave + 1.1)); foamU.uGold.value = ease(t, leave + 0.45, leave + 1.15);
+      if (cloudy) { foamU.uBrew.value = foamU.uMilk.value = 1; foamU.uWide.value = 1.35; foamU.uAsSky.value = 1 - ramp(t, over + cloudy.last * 0.34, over + cloudy.last * 0.78); foamU.uAsInk.value = 1 - ramp(t, over + cloudy.last * 0.55, over + cloudy.last); if (t < over + cloudy.last) cloudy.draw(cam, t); }
       light.uDusk.value = 0.5 * ease(t, leave + 0.35, leave + 1.2); if (tall) { light.uBars.value.set(5, 6.3, 6.3, 7.3); light.SUNWARD.value.set(0.94, 0.34); /* shadows fall away from the words below the cup */ } else light.SUNWARD.value.set(0.76, -0.65),  light.uBars.value.set(3.3 + 0.26 * hold, 4.6, 2.05 + 0.2 * hold, 3.2);
       // The sun creeps along while you read. The paper slides in under the light and comes to rest a little crooked.
       const come = ramp(t, when.bill, when.bill + 0.9), miss = 1 - come, tilt = (tall ? 1.1 * RAD : TILT) + miss * 0.16; paper.uTilt.value.set(Math.cos(tilt), Math.sin(tilt));

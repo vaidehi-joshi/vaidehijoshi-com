@@ -1,4 +1,4 @@
-import { BufferGeometry, ExtrudeGeometry, ShapePath, type Shape } from "three";
+import { BufferGeometry, ExtrudeGeometry, Path, Shape, ShapePath, type Vector2 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import glyphs from "./glyphs.json";
 
@@ -15,10 +15,13 @@ function outline(d: string, x: number, k: number): Shape[] {
   }
   return p.toShapes();
 }
+function thin(s: Shape, smooth: number, tidy: number) {
+  const sieve = (p: Vector2[]) => { const out = [p[0]]; for (const q of p) if (q.distanceTo(out[out.length - 1]) >= tidy) out.push(q); while (out.length > 3 && out[out.length - 1].distanceTo(out[0]) < tidy) out.pop(); return out; }, { shape, holes } = s.extractPoints(smooth), t = new Shape(sieve(shape)); t.holes.push(...holes.map((h) => new Path(sieve(h)))); return t;
+}
 export interface Word { geometry: BufferGeometry; width: number }
 /** A word as a solid: capitals are 1 tall, centred, standing on y = 0. */
-export function word(text: string, o: { depth?: number; bevel?: number; round?: number; smooth?: number } = {}): Word {
-  const { depth = 0.2, bevel = 0.012, round = 4, smooth = 14 } = o, k = 1 / CAP, all = [...text].map((c) => set[c]), total = all.reduce((s, g) => s + g.w, 0) - 24; let x = -total / 2 - 12;
-  const parts = all.flatMap((g) => { const s = outline(g.d, x, k); x += g.w; return s; }).map((s) => new ExtrudeGeometry(s, { depth: depth - bevel * 2, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: round, curveSegments: smooth }).translate(0, 0, bevel - depth / 2));
+export function word(text: string, o: { depth?: number; bevel?: number; round?: number; smooth?: number; /** Drop outline points closer together than this (a capital is 1 tall). Tiny steps make ugly bevels when edges catch the light. */ tidy?: number } = {}): Word {
+  const { depth = 0.2, bevel = 0.012, round = 4, smooth = 14, tidy = 0 } = o, k = 1 / CAP, all = [...text].map((c) => set[c]), total = all.reduce((s, g) => s + g.w, 0) - 24; let x = -total / 2 - 12;
+  const parts = all.flatMap((g) => { const s = outline(g.d, x, k); x += g.w; return tidy ? s.map((q) => thin(q, smooth, tidy)) : s; }).map((s) => new ExtrudeGeometry(s, { depth: depth - bevel * 2, bevelSize: bevel, bevelOffset: -bevel, bevelThickness: bevel, bevelSegments: round, curveSegments: smooth }).translate(0, 0, bevel - depth / 2));
   const geometry = mergeGeometries(parts)!; parts.forEach((p) => p.dispose()); return { geometry, width: total * k };
 }
