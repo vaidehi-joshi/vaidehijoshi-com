@@ -24,7 +24,7 @@ const plays = {
   "05": [[1, poke], [6, "document.querySelector('[data-mode=partial]').click()"], [6.8, poke]],
 };
 const jobs = [
-  ...Object.values(cuts).map((c) => ({ id: c.name, page: `/${c.name}`, screens: c.length, stills: [0, 2.4, c.facts[0], c.facts[2], c.me[0] + 0.3, c.length].map((t) => ["t", t / c.length]) })),
+  ...Object.values(cuts).map((c) => ({ id: c.name, page: `/${c.name}`, screens: c.length, stills: [0, 2.4, c.facts[0], c.facts[2], (c.me[0] + c.me[1]) / 2, c.length].map((t) => ["t", t / c.length]) })),
   ...JSON.parse(readFileSync(join(root, "scripts/versions.json"), "utf8")).map((v) => ({ id: v.id, page: `/variants/${v.id}${v.page}`, stills: (v.stills ?? [0, 0.2, 0.4, 0.6, 0.8, 1]).map((s) => ["v", s]), plays: plays[v.id] })),
 ].filter((j) => !args.length || args.includes(j.id));
 
