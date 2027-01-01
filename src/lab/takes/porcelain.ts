@@ -43,7 +43,7 @@ export default function make(kit: Kit): Take {
   highlights.forEach((h, i) => { const size = breadth(h.big); if (i) x += things[i - 1].size / 2 + GAP + size / 2; things.push({ x, t: facts[i], size }); });
   // At the end of the line: herself, as a wall of tiles. It is laid out again when the window turns from wide to tall.
   const T = me[0] + 0.05, DONE = T - 0.34, start = x + things[3].size / 2 + GAP; let mural: Wall | undefined;
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, more = kit.part("more"); let shown = -1;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches, more = kit.part("more"); let shown = -1; const expose = kit.renderer.toneMappingExposure;
   // The words are carved in a worker while the opening plays, then sent to the graphics card one by one. Should anyone get here first, the rest is carved on the spot.
   const job = (i: number) => [highlights[i].big, BREAKS[i][0], BREAKS[i][1], kit.phone ? 0.021 : 0.0145] as const, /* Same kind of target as the film itself, or the card prepares everything twice. */ spare = new WebGLRenderTarget(16, 16, { type: HalfFloatType, samples: devicePixelRatio > 1.3 ? 2 : 4 }); let line: ReturnType<typeof path> | undefined, queue = Promise.resolve(), whole = false;
   const put = (i: number, c: Carved) => {
@@ -90,7 +90,7 @@ export default function make(kit: Kit): Take {
     });
     all.root.visible = start - cx < D * a * 0.5 + 1.2; if (all.root.visible) {
       // Tile by tile they come home; then the gold runs through the joints, and sets.
-      all.set(1 - clamp((t - DONE + 1.55) / 1.55), kit.clock); all.uRun.value = clamp((t - DONE + 0.03) / 0.85) * 1.9; all.uHeat.value = 0.35 * ease(t, DONE - 0.05, DONE + 0.05) * (1 - ease(t, DONE + 0.5, DONE + 0.95));
+      all.uCalm.value = ease(t, T - 0.25, T + 0.1) * (1 - ease(t, me[1], me[1] + 0.25)); all.set(1 - clamp((t - DONE) / (all.tall ? 1.3 : 2) + 1), kit.clock); all.uRun.value = clamp((t - DONE + 0.03) / 0.85) * 1.9; all.uHeat.value = 0.35 * ease(t, DONE - 0.05, DONE + 0.05) * (1 - ease(t, DONE + 0.5, DONE + 0.95));
     }
     // On a phone the button waits at the foot of the wall.
     const b = kit.size.tall && !still ? ease(t, me[1] - 1.1, me[1] - 0.88) : 1; if (more && b !== shown) { shown = b; more.style.opacity = String(b); more.style.visibility = b < 0.01 ? "hidden" : ""; }
@@ -98,8 +98,10 @@ export default function make(kit: Kit): Take {
   };
   return { scenes: [kit.world, studio], draw(t) {
     const into = ramp(t, T0 - 0.62, T0 - 0.02) * (1 - ramp(t, T0, T0 + 0.1)), out = ease(t, OUT - 0.27, OUT - 0.05) * (1 - ramp(t, OUT, OUT + 0.8)); wash.uniforms.uA.value = Math.max(into, out); wash.uniforms.uWarm.value = ease(t, OUT - 0.1, OUT + 0.35); wash.enabled = wash.uniforms.uA.value > 0.001;
+    // A little more light for the wall, so white looks like milk and not like paper in the evening. Back to normal before the wash.
+    kit.renderer.toneMappingExposure = expose * (1 + 0.2 * ease(t, DONE - 1.9, DONE - 0.7) * (1 - ease(t, me[1] + 0.1, OUT - 0.3)));
     if (t < T0) { kit.open(t, room(t)); kit.show(kit.world, 0.26); return; }
-    if (t < OUT) { shoot(t, kit.cam); kit.show(studio, 0.2); return; }
+    if (t < OUT) { shoot(t, kit.cam); kit.show(studio, mix(0.2, 0.045, ease(t, T - 0.1, T + 0.4))); return; }
     const v = home(t), k = ramp(t, OUT + 1.0, cut.end - 0.35); kit.close([v[0], v[1], v[2], v[0] + Math.sin(v[3]) * 2, v[1] + Math.tan(v[4]) * 2, v[2] + Math.cos(v[3]) * 2, v[5]], k); kit.show(kit.world, 0.24);
   } };
 }
