@@ -15,11 +15,15 @@
 .film .line { font-size: clamp(1.75rem, 3.6vw, 3.75rem); line-height: 1.02; text-shadow: 0 2px 30px rgb(8 5 26 / 0.7); } .film .left { left: var(--edge); bottom: 10vh; max-width: 8.5em; } .film .right { right: var(--edge); bottom: 10vh; max-width: 8.5em; text-align: right; }
 /* The words lie in the shade of the nearest bank of cloud. */
 .film .fact { left: 0; right: 0; bottom: 8.5vh; text-align: center; padding-inline: 1.25rem; text-shadow: 0 1px 16px rgb(12 5 36 / 0.6); } .film .fact h2 { font-size: clamp(1.625rem, 2.7vw, 2.75rem); line-height: 1.02; } .film .cap.fact p { white-space: pre-line; text-wrap: balance; margin: 0.75rem auto 0; max-width: 32rem; font-size: clamp(1.0625rem, 1.3vw, 1.25rem); line-height: 1.45; color: #f3ecff; } .film .big { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.film .end { right: 2vw; bottom: 12vh; width: 30vw; } .film .end h2 { font-size: clamp(2.25rem, 4.1vw, 4.75rem); line-height: 0.92; } .film .end p { margin-top: 1rem; font-size: clamp(1.0625rem, 1.4vw, 1.3rem); }
+.film .end { right: 2vw; bottom: max(4.5rem, 9vh); width: 30vw; } .film .end h2 { font-size: clamp(2.25rem, 4.1vw, 4.75rem); line-height: 0.92; } .film .end p { margin-top: 1rem; font-size: clamp(1.0625rem, 1.4vw, 1.3rem); }
 /* In the corner of the first picture the way to the last one, and the other way round. */
 .film .corner { right: var(--edge); bottom: 1.25rem; font-size: clamp(1.0625rem, 1.4vw, 1.3rem); } .film .corner a { display: inline-flex; align-items: center; gap: 0.35em; min-height: 2.75rem; color: #ffc27a; text-decoration: none; } .film .corner svg { transition: translate 0.3s; } .film .corner a:hover svg { translate: 0 -0.2em; } .film .skipper a:hover svg { translate: 0 0.2em; }
 .film .skipper { bottom: calc(clamp(1.5rem, 7vh, 5rem) - 0.55rem); /* level with "Scroll to come in" */ }
 .film .links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; } .film .links a { color: #fff; font-weight: 600; min-height: 2.75rem; display: inline-flex; align-items: center; text-underline-offset: 0.25em; } .film .links .main { padding: 0 1.25rem; border-radius: 0.5rem; background: #f8eedb; color: #22120f; text-decoration: none; }
+/* The address itself, one click to copy. "Copied" takes its place for two seconds, so nothing moves. */
+.film .end .copy { position: relative; width: fit-content; margin-top: 0.25rem; } .film .copy button { display: inline-flex; align-items: center; gap: 0.6em; min-height: 2.75rem; padding: 0; border: 0; background: none; color: #d8cdf0; font: inherit; cursor: pointer; transition: color 0.2s; } .film .copy button:hover { color: #fff; }
+.film .copy svg { flex: none; fill: none; stroke: #ffc27a; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } .film .copy svg > path { opacity: 0; stroke-width: 2; } .film .copy span { user-select: text; transition: opacity 0.2s; } .film .copy [data-done] :is(span, g) { opacity: 0; } .film .copy [data-done] svg > path { opacity: 1; }
+.film .copy .said { position: absolute; inset: 0 auto 0 calc(16px + 0.6em); display: flex; align-items: center; color: #ffc27a; font-weight: 600; pointer-events: none; } @media (scripting: none) { .film .copy svg { display: none; } }
 /* In a nearly square window the lamp is behind these words after all. */
 @media (min-aspect-ratio: 9/10) and (max-aspect-ratio: 13/10) { .film .end::before { content: ""; position: absolute; z-index: -1; inset: -45% -30%; background: radial-gradient(closest-side, rgb(14 7 36 / 0.8) 45%, transparent); } }
 /* No JavaScript or WebGL: the same words and pictures, as a normal page. */
@@ -30,6 +34,15 @@
   .film .first img { object-position: 50% 50%; } .film .open { right: 1.25rem; width: auto; } .film h1 { font-size: min(20vw, 13vh); } .film :is(.left, .right) { bottom: 5vh; } .film .left { right: 1.25rem; } .film .right { left: 1.25rem; max-width: none; text-align: left; } .film .line { font-size: clamp(1.75rem, 8vw, 3.5rem); }
   .film[data-still] .left { bottom: auto; top: 5rem; } .film .links { gap: 0.5rem 1.1rem; } .film .links .main { padding-inline: 1rem; }
   .film .fact { bottom: 11vh; }
-  .film .end { left: 1.25rem; right: 1.25rem; bottom: 0; width: auto; padding-bottom: 4.25rem; } .film .corner:not(.skipper) { bottom: 0.75rem; } .film .end::before { content: ""; position: absolute; z-index: -1; inset: -7rem -1.25rem 0; background: linear-gradient(transparent, rgb(14 7 36 / 0.86) 45%); }
+  .film .end { left: 1.25rem; right: 1.25rem; bottom: 0; width: auto; padding-bottom: 0.75rem; } .film .corner:not(.skipper) { bottom: 0.75rem; } .film .end::before { content: ""; position: absolute; z-index: -1; inset: -7rem -1.25rem 0; background: linear-gradient(transparent, rgb(14 7 36 / 0.86) 45%); }
 }
 @media (max-width: 420px) { .film .top span { gap: 0.875rem; } .film .top :is(a, button) { font-size: 0.9375rem; } }
+/* On the narrowest phones the address and the way back do not fit on one line. */
+@media (max-width: 345px) { .film .end { padding-bottom: 3.75rem; } }
+/* All four links on one line, on small phones and small laptops too. */
+@media (min-aspect-ratio: 9/10) and (max-width: 1200px) { .film .links { gap: 0.5rem 1.1rem; } .film .links .main { padding-inline: 1rem; } }
+@media (max-width: 375px), (min-aspect-ratio: 9/10) and (max-width: 1100px) { .film .links { gap: 0.5rem 0.75rem; } .film .links .main { padding-inline: 0.875rem; } }
+@media (min-aspect-ratio: 9/10) and (max-width: 1100px) { .film .end { right: 1vw; width: 31vw; } }
+/* A phone on its side. */
+@media (min-aspect-ratio: 9/10) and (max-height: 480px) { .film .end { width: 37.5vw; bottom: 4.1rem; } .film .end h2 { font-size: 1.875rem; } .film .end p { margin-top: 0.625rem; } .film .end .copy { margin-top: 0; } }
+@media (min-aspect-ratio: 9/10) and (max-height: 480px) and (max-width: 800px) { .film .end { width: 43vw; } .film .end :is(p, a, button) { font-size: 0.9375rem; } .film .end::before { content: ""; position: absolute; z-index: -1; inset: -45% -30%; background: radial-gradient(closest-side, rgb(14 7 36 / 0.85) 50%, transparent); } }

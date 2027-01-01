@@ -32,6 +32,7 @@ import "../styles/receipt.css";
         <h2>And that was one sip.</h2>
         <p>Time for a second sip?</p>
         <p class="links"><a class="main" href={`mailto:${site.email}`}>Email me</a><a href={site.resume}>Resume</a><a href={site.github}>GitHub</a><a href={site.linkedin}>LinkedIn</a></p>
+        <p class="copy"><button type="button" data-copy={site.email} aria-label={`Copy ${site.email}`} title="Copy my email address"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><g><rect x="5.5" y="5.5" width="8" height="8" rx="1.75" /><path d="M3.5 10.5h-.25A1.75 1.75 0 0 1 2.5 9V4.25A1.75 1.75 0 0 1 4.25 2.5H9a1.75 1.75 0 0 1 1.5.75v.25" /></g><path d="m3 8.5 3.5 3.5L13 4.5" /></svg><span>{site.email}</span></button><span class="said" role="status"></span></p>
       </section>
       <p class="cap corner" data-at={`${cut.end - 0.55},999`}><a href="#top" data-go="top" aria-label="Refill: back to the top" title="Back to the top">Refill<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 13.5v-11M3.5 7 8 2.5 12.5 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></a></p>
     </div>
@@ -55,6 +56,12 @@ import "../styles/receipt.css";
   // To either end: fade over, don't race through the whole film. Then the keyboard is there too, once the words are.
   for (const a of root.querySelectorAll<HTMLElement>("[data-go]")) a.addEventListener("click", (e) => {
     if (root.dataset.flat !== undefined) return; e.preventDefault(); const end = a.dataset.go === "end"; film?.leap(); scrollTo({ top: end ? range() : 0, behavior: "instant" }); setTimeout(() => $(end ? ".end .main" : "[data-go]").focus({ preventScroll: true }), end ? 900 : 0);
+  });
+  // For anyone whose computer has no mail app set up. If the browser says no, select the address instead.
+  const copy = $("[data-copy]"), said = $(".said"); let hush = 0;
+  copy.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(copy.dataset.copy!); } catch { getSelection()!.selectAllChildren(copy.querySelector("span")!); return; }
+    clearTimeout(hush); copy.toggleAttribute("data-done", true); said.textContent = "Copied"; hush = window.setTimeout(() => { copy.removeAttribute("data-done"); said.textContent = ""; }, 2000);
   });
   const start = async () => {
     try {
