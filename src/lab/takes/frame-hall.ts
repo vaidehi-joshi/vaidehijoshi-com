@@ -21,9 +21,11 @@ export function moulding(w: number, h: number, profile = PROFILE, k = 1): Buffer
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3)); g.setIndex(idx); return g;
 }
 
-/** A picture hanging still: varnished, with the light falling on it from above. */
-export const canvas = (map: Texture) => new ShaderMaterial({ uniforms: { map: { value: map }, uOn: { value: 1 } }, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `uniform sampler2D map; uniform float uOn; varying vec2 vU; void main(){ vec3 c=texture2D(map,vU).rgb; float l=.74+.30*smoothstep(-.1,1.05,vU.y)-.24*dot(vU-.5,vU-.5); vec2 e=min(vU,1.-vU); l*=.72+.28*smoothstep(0.,.022,e.x)*smoothstep(0.,.03,vec2(1.-vU.y).x); gl_FragColor=vec4(c*l*mix(vec3(.30,.30,.44),vec3(1.,.965,.92),uOn),1.);${TAIL}}` });
+/** Small type on a picture goes soft when it is scaled down. Read a sharper size of it, and give the edges back. */
+export const CRISP = `vec3 crisp(sampler2D m, vec2 p){ vec3 c=texture2D(m,p,-.85).rgb; return clamp(c+(c-texture2D(m,p,1.).rgb)*.38,0.,1.); }`;
+/** A picture hanging still: varnished, with the light falling on it from above. `print`: it has words on it. */
+export const canvas = (map: Texture, print = false) => new ShaderMaterial({ uniforms: { map: { value: map }, uOn: { value: 1 } }, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  fragmentShader: `uniform sampler2D map; uniform float uOn; varying vec2 vU; ${print ? CRISP : ""} void main(){ vec3 c=${print ? "crisp(map,vU)" : "texture2D(map,vU).rgb"}; float l=.74+.30*smoothstep(-.1,1.05,vU.y)-.24*dot(vU-.5,vU-.5); vec2 e=min(vU,1.-vU); l*=.72+.28*smoothstep(0.,.022,e.x)*smoothstep(0.,.03,vec2(1.-vU.y).x); gl_FragColor=vec4(c*l*mix(vec3(.30,.30,.44),vec3(1.,.965,.92),uOn),1.);${TAIL}}` });
 /** A living picture. `rim` is the shadow its frame throws on it; at 0 it is exactly the film behind it. */
 export const living = (map: Texture) => new ShaderMaterial({ uniforms: { map: { value: map }, uRim: { value: 0 } }, vertexShader: `varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `uniform sampler2D map; uniform float uRim; varying vec2 vU; void main(){ vec3 c=texture2D(map,vU).rgb; float s=smoothstep(0.,.05,1.-vU.y)*(.6+.4*smoothstep(0.,.018,min(vU.x,1.-vU.x))); c*=mix(1.,.5+.5*s,uRim); gl_FragColor=vec4(c,1.);${TAIL}}` });

@@ -11,5 +11,7 @@ const { at, face } = Astro.props as { at: string; face: string };
     <p><strong>Skills</strong><br />{artist.skills}</p>
     <p><strong>Awards</strong><br />{artist.awards.map((a) => <>{a}<br /></>)}</p>
   </div>
+  <span class="tag" data-pin="skills" aria-hidden="true">Skills</span>
+  <span class="tag" data-pin="awards" aria-hidden="true">Awards</span>
   <button type="button" class="more" data-gallery data-pin="more">See all {works.length} works</button>
 </section>
