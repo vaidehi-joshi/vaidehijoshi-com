@@ -1,4 +1,4 @@
-import posterUrl from "../../assets/poster/bug.webp?url";
+import posterUrl from "../../assets/poster/percolating.webp?url";
 import { BALL, IN, LENS, throughTheCup } from "./cup";
 import { cuts } from "./cuts";
 import { makeRow, silhouette, uRow } from "./fullmoon-sky";
