@@ -1,13 +1,17 @@
 ---
-/** Who she is, told the way this film tells things. */
-import { artist, works } from "../../data/works";
-const { at, face } = Astro.props as { at: string; face: string };
+/** Who she is, written on a fogged-up window. The scene writes the short words with a fingertip, exactly where they stand here. */
+import { getImage } from "astro:assets";
+import cut from "../../assets/me/cut.webp";
+import { artist } from "../../data/works";
+const { at } = Astro.props as { at: string; face: string }, me = await getImage({ src: cut, width: 720, format: "webp" }), [a, b] = artist.study;
 ---
-<section class="cap me" data-pin="me" data-at={at}>
-  <h2>About the artist</h2>
-  <img class="face" src={face} alt="" width={640} height={800} loading="lazy" />
-  {artist.study.map(([a, b, c]) => <p><strong>{a}</strong><br />{b}, {c}</p>)}
-  <p><strong>Skills</strong><br />{artist.skills}</p>
-  <p><strong>Awards</strong><br />{artist.awards.map((a) => <>{a}<br /></>)}</p>
-  <button type="button" class="more" data-gallery>See all {works.length} works</button>
+<section class="cap me" data-pin="me" data-part="me" data-at={at}>
+  <h2 data-part="hi">hi, it's me</h2>
+  <img class="face" src={me.src} alt="Vaidehi, smiling, in a white blazer" width={720} height={960} loading="lazy" />
+  <dl>
+    {[a, b].map(([school, degree, years], i) => <div data-part={`row${i}`}><dt data-part={`word${i}`}>{years}</dt><dd><strong>{school}</strong>{degree}</dd></div>)}
+    <div data-part="row2"><dt data-part="word2">skills</dt><dd>{artist.skills}</dd></div>
+    <div data-part="row3"><dt data-part="word3">awards</dt><dd>{artist.awards.map((x) => <span>{x}</span>)}</dd></div>
+  </dl>
+  <button type="button" class="more" data-gallery data-part="row4">See everything I've built</button>
 </section>

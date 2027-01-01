@@ -1,13 +1,19 @@
 ---
-/** Who she is, told the way this film tells things. */
-import { artist, works } from "../../data/works";
-const { at, face } = Astro.props as { at: string; face: string };
+/** Still water: the lake was her coffee, and this is what she always has. A café receipt, with the years where the prices go. */
+import { Image } from "astro:assets";
+import cup from "../../assets/me/water-cup.webp";
+import { artist } from "../../data/works";
+const { at } = Astro.props as { at: string }, awards = artist.awards.map((a) => a.split(/, (?=\d{4}$)/));
 ---
 <section class="cap me" data-pin="me" data-at={at}>
-  <h2>About the artist</h2>
-  <img class="face" src={face} alt="" width={640} height={800} loading="lazy" />
-  {artist.study.map(([a, b, c]) => <p><strong>{a}</strong><br />{b}, {c}</p>)}
-  <p><strong>Skills</strong><br />{artist.skills}</p>
-  <p><strong>Awards</strong><br />{artist.awards.map((a) => <>{a}<br /></>)}</p>
-  <button type="button" class="more" data-gallery>See all {works.length} works</button>
+  <Image class="face" src={cup} alt="A cup of coffee with Vaidehi's portrait in the foam" width={880} loading="lazy" />
+  <div class="receipt" data-part="receipt">
+    <h2>The usual</h2>
+    <ul>{artist.study.map(([place, what, years]) => <li><strong>{place}</strong><i aria-hidden="true"></i><span class="when">{years}</span><span class="what">{what}</span></li>)}</ul>
+    <h3>Skills</h3>
+    <p class="skills">{artist.skills}</p>
+    <h3>Awards</h3>
+    <ul>{awards.map(([what, year]) => <li><span>{what}</span><i aria-hidden="true"></i><span class="when">{year}</span></li>)}</ul>
+    <button type="button" class="more" data-gallery>See everything I've built</button>
+  </div>
 </section>

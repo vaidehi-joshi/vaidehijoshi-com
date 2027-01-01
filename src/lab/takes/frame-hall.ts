@@ -6,9 +6,11 @@ const TAIL = `\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\
 /** A slim moulding: distance out from the picture's edge, distance off the wall. */
 const PROFILE = [[-0.004, 0.02], [-0.004, 0.046], [0.006, 0.052], [0.014, 0.046], [0.02, 0.05], [0.05, 0.078], [0.064, 0.082], [0.074, 0.076], [0.078, 0.06], [0.078, 0]];
 export const RIM = 0.078;
+/** A flat black strip, as opticians like them; and a box deep enough to hold something. */
+export const STRIP = [[-0.004, 0.012], [-0.004, 0.05], [0.002, 0.056], [0.05, 0.056], [0.056, 0.05], [0.056, 0]], BOX = [[0, 0.01], [0, 0.15], [0.008, 0.158], [0.062, 0.158], [0.074, 0.146], [0.078, 0.12], [0.078, 0]];
 /** The moulding, mitred round a picture of this size. */
-export function moulding(w: number, h: number): BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], idx: number[] = [], sides = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+export function moulding(w: number, h: number, profile = PROFILE, k = 1): BufferGeometry {
+  const PROFILE = profile.map(([o, z]) => [o * k, z * (1 + (k - 1) * 0.5)]), pos: number[] = [], nor: number[] = [], idx: number[] = [], sides = [[0, 1], [1, 0], [0, -1], [-1, 0]];
   const n = PROFILE.map((_, i) => { const a = PROFILE[Math.max(0, i - 1)], b = PROFILE[Math.min(PROFILE.length - 1, i + 1)], o = b[1] - a[1], z = -(b[0] - a[0]), l = Math.hypot(o, z) || 1; return [-o / l, -z / l]; });
   for (const [sx, sy] of sides) PROFILE.forEach(([o, z], i) => {
     const X = w / 2 + o, Y = h / 2 + o, at = pos.length / 3;
@@ -33,8 +35,8 @@ export function label(title: string, line: string) {
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return new Mesh(new PlaneGeometry(1.27, 1.27 * (74 / 360)).translate(0.635, 0, 0), new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
 }
 
-/** Seven pictures, and a second lamp for the words beside five of them. */
-export const STOPS = 7, LAMPS = 12;
+/** Seven pictures, a second lamp for the words beside four of them, and three more for the wall about her. */
+export const STOPS = 7, LAMPS = 14;
 /** A spotlight on a track in the ceiling, aimed at (x, y) on the wall: x, half the width it has to cover, y, how far up it is turned. */
 const SPOT = `float spot(vec4 l, vec3 p){ vec3 v=vec3((p.x-l.x)*.95/l.y, p.y-l.z-3., p.z-2.3); float d2=dot(v,v), c=dot(v,vec3(0.,-.7936,-.6085))*inversesqrt(d2); return l.w*smoothstep(.900,.985,c)*(14.3/d2); }`;
 

@@ -1,12 +1,33 @@
-/* night: captions sit on the clouds; the artist's words stand to the left of the portrait. */
-.film[data-take="night"] :is(.fact, .me, .end) { text-shadow: 0 1px 18px rgb(38 12 40 / 0.55), 0 0 60px rgb(38 12 40 / 0.35); }
+/* night: captions sit on the clouds; who she is hangs in the sky as a star chart. */
+.film[data-take="night"] :is(.fact, .end) { text-shadow: 0 1px 18px rgb(38 12 40 / 0.55), 0 0 60px rgb(38 12 40 / 0.35); }
 .film[data-take="night"] .fact { bottom: 8vh; }
 .film[data-take="night"] .cap.fact p { color: #f6f0ff; }
-.film[data-take="night"] .me { left: var(--edge); right: auto; }
 /* A little dusk behind the words, too soft to notice. */
 .film[data-take="night"] .fact::before { content: ""; position: absolute; z-index: -1; inset: -7rem 0 -8vh; background: linear-gradient(transparent, rgb(40 14 66 / 0.42)); }
-.film[data-take="night"] .me::before { content: ""; position: absolute; z-index: -1; inset: -60vh -26vw -60vh calc(var(--edge) * -1); background: linear-gradient(90deg, rgb(58 18 76 / 0.6), rgb(58 18 76 / 0.42) 45%, transparent); }
-@media (max-aspect-ratio: 9/10) {
-  .film[data-take="night"] .me { left: 1.25rem; right: 1.25rem; }
-  .film[data-take="night"] .me::before { inset: -7rem -1.25rem -6vh; background: linear-gradient(transparent, rgb(58 18 76 / 0.7) 7rem); }
+
+/* The chart. The scene gives every label its place beside its star; the whole layer then moves with the sky. */
+.film[data-take="night"]:not([data-flat]) .me { --u: min(1vh / 8.1, 1vw / 14); inset: 0; width: auto; margin: 0; display: block; translate: var(--x, 0px) var(--y, 0px); text-shadow: 0 0 16px rgb(16 8 54 / 0.8); }
+.film[data-take="night"]:not([data-flat]) .me > * { position: absolute; }
+.film[data-take="night"]:not([data-flat]) .me h2 { font-size: max(1.75rem, calc(46 * var(--u))); line-height: 1; }
+.film[data-take="night"] .me .to { text-wrap: balance; } .film[data-take="night"] .me .to > * { display: block; }
+.film[data-take="night"]:not([data-flat]) .me .to { font-size: max(0.9375rem, calc(16 * var(--u))); line-height: 1.38; color: #ded3fb; }
+.film[data-take="night"]:not([data-flat]) .me .to strong { font-size: 1.16em; line-height: 1.22; font-weight: 700; color: #fff; margin-bottom: 0.3em; }
+.film[data-take="night"]:not([data-flat]) .me .when { color: #ffd9a3; font-variant-numeric: tabular-nums; }
+/* Wide screens have the skills lettered around the ring; the same words stay here for anyone listening to the page. */
+@media (min-aspect-ratio: 9/10) and (min-height: 560px) { .film[data-take="night"]:not([data-flat]) .me .skills { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* Phones: the constellation runs down a column of labels, under her, or beside her when the phone lies on its side. */
+@media (max-aspect-ratio: 9/10), (max-height: 559px) {
+  .film[data-take="night"]:not([data-flat]) .me { display: flex; flex-direction: column; justify-content: flex-end; gap: 0.7rem; padding: 0 1.25rem 2.5vh; }
+  .film[data-take="night"]:not([data-flat]) .me > * { position: relative; margin: 0; padding-left: 1.75rem; }
+  .film[data-take="night"]:not([data-flat]) .me h2 { font-size: 1.75rem; margin-bottom: 0.1rem; }
+  .film[data-take="night"]:not([data-flat]) .me .to { font-size: 0.9375rem; line-height: 1.32; } .film[data-take="night"]:not([data-flat]) .me .to strong { font-size: 1rem; margin-bottom: 0.05em; }
+  .film[data-take="night"]:not([data-flat]) .me .skills { font-size: 0.9375rem; line-height: 1.38; color: #ded3fb; } .film[data-take="night"]:not([data-flat]) .me .skills strong { color: #fff; margin-right: 0.35em; }
+  .film[data-take="night"]:not([data-flat]) .me .more { margin: 0.2rem 0 0 1.75rem; padding-left: 1.25rem; align-self: flex-start; }
 }
+@media (max-aspect-ratio: 9/10) and (max-height: 740px), (max-height: 559px) {
+  .film[data-take="night"]:not([data-flat]) .me { gap: 0.45rem; } .film[data-take="night"]:not([data-flat]) .me h2 { font-size: 1.5rem; } .film[data-take="night"]:not([data-flat]) .me .to > span { display: inline; } .film[data-take="night"]:not([data-flat]) .me .to .when::before { content: " "; } .film[data-take="night"]:not([data-flat]) .me .more { min-height: 2.5rem; }
+}
+@media (min-aspect-ratio: 9/10) and (max-height: 559px) {
+  .film[data-take="night"]:not([data-flat]) .me { padding: 0 48vw 1.25rem var(--edge); gap: 0.35rem; } .film[data-take="night"]:not([data-flat]) .me :is(.to, .skills) { font-size: 0.8125rem; } .film[data-take="night"]:not([data-flat]) .me .to strong { font-size: 0.9375rem; }
+}
+.film[data-take="night"][data-flat] .me .face { width: min(24rem, 100%); }

@@ -1,16 +1,36 @@
 /* frame: captions are wall text. The scene pins them to the wall; --x and --y are pixels from the middle of the screen. */
-.film[data-take="frame"]:not([data-flat]) :is(.fact, .me) { left: 50%; top: 50%; right: auto; bottom: auto; margin: 0; padding: 0; text-align: left; translate: none; will-change: transform; transform: translate(var(--x, 200vw), var(--y, 0)); }
+.film[data-take="frame"]:not([data-flat]) .fact { left: 50%; top: 50%; right: auto; bottom: auto; margin: 0; padding: 0; text-align: left; translate: none; will-change: transform; transform: translate(var(--x, 200vw), var(--y, 0)); }
 .film[data-take="frame"]:not([data-flat]) .fact { width: min(28rem, 33vw); }
 .film[data-take="frame"]:not([data-flat]) .fact h2 { font-size: clamp(1.375rem, 2.15vw, 2.25rem); line-height: 1.04; color: #efe8fc; }
 .film[data-take="frame"]:not([data-flat]) .cap.fact p { margin: 0.7rem 0 0; font-size: clamp(1rem, 1.2vw, 1.1875rem); line-height: 1.45; color: #c9bfe8; }
-.film[data-take="frame"]:not([data-flat]) .me { transform: translate(var(--x, 200vw), calc(var(--y, 0px) - 50%)); gap: 0.95rem; }
 @media (max-aspect-ratio: 9/10) {
   .film[data-take="frame"]:not([data-flat]) .fact { width: calc(100vw - 2.5rem); } .film[data-take="frame"]:not([data-flat]) .fact h2 { font-size: 1.5rem; } .film[data-take="frame"]:not([data-flat]) .cap.fact p { font-size: 1rem; }
-  .film[data-take="frame"]:not([data-flat]) .me { width: calc(100vw - 2.5rem); transform: translate(var(--x, 200vw), var(--y, 0)); gap: 0.55rem; }
+}
+/* The wall about her. The pictures carry the words; the title and the button are pinned to the plaster, and grow as you walk closer. */
+.film[data-take="frame"]:not([data-flat]) .me { inset: 0; width: auto; margin: 0; translate: none; display: block; will-change: opacity; }
+.film[data-take="frame"]:not([data-flat]) .me > :is(h2, .more) { position: absolute; left: 50%; top: 50%; white-space: nowrap; transform-origin: 0 0; transform: translate(var(--x, 200vw), var(--y, 0)) scale(var(--z, 1)); }
+.film[data-take="frame"]:not([data-flat]) .me h2 { font-size: 51px; line-height: 1; color: #efe8fc; opacity: var(--title, 1); }
+.film[data-take="frame"]:not([data-flat]) .more { min-height: 46px; font-size: 16px; border-radius: 8px; padding: 0 20px; }
+.film[data-take="frame"]:not([data-flat]) .read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.film[data-take="frame"] .read p + p { margin-top: 1.1rem; }
+.film[data-take="frame"] .read .years { white-space: nowrap; }
+/* Without 3D: her portrait in a gold frame, the words beside it. */
+.film[data-take="frame"][data-flat] .me .read { margin-top: 1.25rem; }
+.film[data-take="frame"][data-flat] .me .face { display: block; box-sizing: border-box; width: min(100%, 21rem); height: auto; margin: 0 0 1.5rem; border: 0.625rem solid #c9974a; border-color: #b9843c #a87334 #e0b768 #c9974a; box-shadow: 0 1.5rem 3rem #0009; }
+@media (min-width: 48rem) { .film[data-take="frame"][data-flat] .me { max-width: 60rem; width: auto; } .film[data-take="frame"][data-flat] .read { position: relative; min-height: 26.25rem; padding-left: 24rem; display: flex; flex-direction: column; justify-content: center; } .film[data-take="frame"][data-flat] .me .face { position: absolute; left: 0; top: 0; width: 21rem; margin: 0; } .film[data-take="frame"][data-flat] .me .more { margin-top: 1.75rem; } }
+@media (max-aspect-ratio: 9/10) {
+  .film[data-take="frame"]:not([data-flat]) .me h2 { font-size: 40px; }
+  /* Standing still on a phone there is no walk along the wall, so the words are written out under her portrait. */
+  .film[data-take="frame"][data-still]:not([data-flat]) .me { inset: auto 1.25rem 4vh; display: grid; gap: 0.6rem; font-size: 0.9375rem; line-height: 1.4; }
+  .film[data-take="frame"][data-still]:not([data-flat]) .me > :is(h2, .more, .read) { position: static; transform: none; width: auto; height: auto; clip-path: none; opacity: 1; white-space: normal; }
+  .film[data-take="frame"][data-still]:not([data-flat]) .me h2 { font-size: 1.875rem; } .film[data-take="frame"][data-still] .read p + p { margin-top: 0.6rem; }
+}
+@media (max-aspect-ratio: 9/10) and (max-height: 740px) {
+  .film[data-take="frame"][data-still]:not([data-flat]) .me { bottom: 2.5vh; gap: 0.4rem; } .film[data-take="frame"][data-still]:not([data-flat]) .read p + p { margin-top: 0.4rem; }
 }
 /* A phone on its side: keep the wall text off the floor. */
 @media (min-aspect-ratio: 9/10) and (max-height: 600px) {
-  .film[data-take="frame"]:not([data-flat]) .me { font-size: 0.75rem; line-height: 1.35; gap: 0.35rem; transform: translate(var(--x, 200vw), calc(var(--y, 0px) - 50% + 1.25rem)); } .film[data-take="frame"]:not([data-flat]) .more { min-height: 2.25rem; font-size: 0.875rem; } .film[data-take="frame"]:not([data-flat]) .me h2 { font-size: 1.5rem; } .film[data-take="frame"]:not([data-flat]) .fact h2 { font-size: 1.125rem; } .film[data-take="frame"]:not([data-flat]) .cap.fact p { margin-top: 0.35rem; font-size: 0.8125rem; line-height: 1.35; }
+  .film[data-take="frame"]:not([data-flat]) .fact h2 { font-size: 1.125rem; } .film[data-take="frame"]:not([data-flat]) .cap.fact p { margin-top: 0.35rem; font-size: 0.8125rem; line-height: 1.35; }
 }
-/* The gold passes over the navigation twice. It steps aside for that moment, unless someone is using it. */
+/* The gold passes over the navigation as you walk into and out of a picture. It steps aside for that moment, unless someone is using it. */
 .film[data-take="frame"]:not([data-flat]) .top:not(:focus-within, :hover) { opacity: var(--nav, 1); }

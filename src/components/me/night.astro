@@ -1,13 +1,14 @@
 ---
-/** Who she is, told the way this film tells things. */
-import { artist, works } from "../../data/works";
-const { at, face } = Astro.props as { at: string; face: string };
+/** Who she is, as a page from a star atlas. The scene draws the stars and the portrait; these are the words beside them. */
+import engraving from "../../assets/me/night-engraving.webp";
+import { artist } from "../../data/works";
+const { at } = Astro.props as { at: string; face: string }, [now, before] = artist.study, [aws, hopper] = artist.awards.map((a) => { const i = a.lastIndexOf(", "); return [a.slice(0, i), a.slice(i + 2)]; });
+const stars = [[...before], [...now], [hopper[0], "", hopper[1]], [aws[0], "", aws[1]]];
 ---
-<section class="cap me" data-pin="me" data-at={at}>
-  <h2>About the artist</h2>
-  <img class="face" src={face} alt="" width={640} height={800} loading="lazy" />
-  {artist.study.map(([a, b, c]) => <p><strong>{a}</strong><br />{b}, {c}</p>)}
-  <p><strong>Skills</strong><br />{artist.skills}</p>
-  <p><strong>Awards</strong><br />{artist.awards.map((a) => <>{a}<br /></>)}</p>
-  <button type="button" class="more" data-gallery>See all {works.length} works</button>
+<section class="cap me" data-pin="me" data-part="me" data-at={at}>
+  <h2 data-part="head">How I got here</h2>
+  <img class="face" src={engraving.src} alt="Vaidehi, drawn in fine lines like a figure in an old star atlas" width={engraving.width} height={engraving.height} loading="lazy" />
+  {stars.map(([name, what, when], i) => <p class="to" data-part={`to${i}`}><strong>{name}</strong>{what && <span>{what}</span>}<span class="when">{when}</span></p>)}
+  <p class="skills" data-part="skills"><strong>Skills</strong> <span>{artist.skills}</span></p>
+  <button type="button" class="more" data-gallery data-part="more">See everything I've built</button>
 </section>

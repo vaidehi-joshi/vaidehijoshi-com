@@ -1,4 +1,4 @@
-import { BackSide, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, type Texture, Vector4 } from "three";
+import { BackSide, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, PlaneGeometry, RepeatWrapping, RGBAFormat, ShaderMaterial, SphereGeometry, type Texture, Vector3, Vector4 } from "three";
 import { seeded } from "../film/sdf";
 import { NOISE, uSky } from "../film/sky";
 
@@ -27,13 +27,15 @@ function cotton() {
 
 export const uNight = { uT: uSky.uT, uDawn: uSky.uDawn, uN: { value: null as DataTexture | null },
   /** Where the moon is, and how big it looks. */ uMoon: { value: new Vector4(-0.432, 0.2592, -0.864, 0.172) },
+  /** The sun comes up from behind the clouds. */ uSun: { value: new Vector3(-0.1287, 0.0545, 0.9902) },
   /** The word whose shadow is lying on the clouds: its shape, where it stands (x, z, cos, sin) and its width, height, foot and strength. */
   uText: { value: null as Texture | null }, uPlace: { value: new Vector4(0, 0, 1, 0) }, uCast: { value: new Vector4(1, 1, 0, 0) } };
 /** One sky for everything in the film: night, blue hour, sunrise. The clouds and the letters borrow their colours from it. */
 export const AIR = /* glsl */ `
 uniform float uT,uDawn; uniform sampler2D uN,uText; uniform vec4 uMoon,uPlace,uCast; ${NOISE}
 #define MOON uMoon.xyz
-const vec3 SUN=vec3(-.1287,.0545,.9902);
+uniform vec3 uSun;
+#define SUN uSun
 /** Three hours, one colour. */
 vec3 hour(vec3 night, vec3 blue, vec3 day){ return mix(mix(night,blue,smoothstep(0.,.52,uDawn)),day,smoothstep(.45,1.,uDawn)); }
 /** How much a direction faces the sun, around the horizon. */

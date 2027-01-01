@@ -21,7 +21,7 @@ export function dawnOnLake(k: number) {
   lake.uMoon.value = Math.max(0, 1 - k * 2.4);
 }
 export const DISC = 0.118;
-const HEAD = /* glsl */ `
+export const HEAD = /* glsl */ `
 uniform vec3 uZen,uMid,uHor,uSide,uDisc,uLow,uGlow,uDeep,uDir; uniform float uT,uMoon; uniform vec4 uRing[2]; ${NOISE}
 /** The sky, with the disc drawn at radius R. */
 vec3 heaven(vec3 d, float R, float soft){
@@ -43,19 +43,19 @@ vec3 mirror(vec2 p, vec3 d, float far, float R, out vec2 s, out float F){
   s=slope(p,far,mix(1.,.16,smoothstep(.2,.9,-d.y))*smoothstep(.045,.13,-d.y)); vec3 n=normalize(vec3(-s.x,1.,-s.y)), r=reflect(d,n); r.y=abs(r.y); F=mix(.66,.97,pow(1.-clamp(dot(-d,n),0.,1.),3.)); return heaven(r,R,mix(.0085,.0009,smoothstep(.12,.7,-d.y)))*F+uDeep;
 }`;
 
-export interface Lens { uInv: { value: import("three").Matrix4 }; uCam: { value: import("three").Matrix4 }; uEye: { value: Vector3 }; uRes: { value: Vector2 }; uZoom: { value: Vector2 }; uThings: { value: Texture | null }; uFar: { value: number }; uHush: { value: number }; uVeil: { value: number }; uDim: { value: number } }
+export interface Lens { uInv: { value: import("three").Matrix4 }; uCam: { value: import("three").Matrix4 }; uEye: { value: Vector3 }; uRes: { value: Vector2 }; uZoom: { value: Vector2 }; uThings: { value: Texture | null }; uFar: { value: number }; uHush: { value: number }; uDim: { value: number } }
 /** Sky and lake in one pass; whatever stands in the water arrives upside down in uThings. */
 export const LAKE_VERT = `uniform mat4 uInv,uCam; varying vec3 vD; void main(){ vec4 v=uInv*vec4(position.xy,1.,1.); vD=(uCam*vec4(v.xyz/v.w,0.)).xyz; gl_Position=vec4(position.xy,1.,1.); }`;
-export const LAKE_FRAG = /* glsl */ `varying vec3 vD; uniform vec3 uEye; uniform vec2 uRes,uZoom; uniform sampler2D uThings; uniform float uFar,uDim,uHush,uVeil; ${HEAD}
+export const LAKE_FRAG = /* glsl */ `varying vec3 vD; uniform vec3 uEye; uniform vec2 uRes,uZoom; uniform sampler2D uThings; uniform float uFar,uDim,uHush; ${HEAD}
 void main(){
   vec3 d=normalize(vD), c;
   if(d.y>=0.) c=heaven(d,${DISC},.0009);
   else {
     float far=min(uEye.y/max(-d.y,1e-4),900.); vec2 p=uEye.xz+d.xz*far, s; float F; c=mirror(p,d,far,${DISC},s,F);
     // What stands in the water, stretched and softened the further down it reaches.
-    float under=max(0.,asin(-d.y)-uEye.y/uFar), near=clamp(1.-far/uFar,0.,1.); vec2 uv=gl_FragCoord.xy/uRes+vec2(2.*d.y*s.x,2.*s.y)*near*uZoom; float blur=(under*.1+min(under,.03)*uVeil*.9)*uZoom.y, jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5; vec4 o=vec4(0.); float w=0.;
+    float under=max(0.,asin(-d.y)-uEye.y/uFar), near=clamp(1.-far/uFar,0.,1.); vec2 uv=gl_FragCoord.xy/uRes+vec2(2.*d.y*s.x,2.*s.y)*near*uZoom; float blur=under*.1*uZoom.y, jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5; vec4 o=vec4(0.); float w=0.;
     for(int i=-9;i<=9;i++){ float k=(float(i)+jit)/9., g=exp(-k*k*2.); o+=texture2D(uThings,uv+vec2(0.,k*blur*2.))*g; w+=g; } o/=w;
-    float gone=smoothstep(.0,mix(.15,.085,uVeil),under), keep=uDim*mix(1.-.9*gone,(1.-gone)*.75,uVeil); c=c*(1.-o.a*mix(.94*(1.-.88*gone),keep,uVeil))+o.rgb*F*keep;
+    float gone=smoothstep(.0,.15,under), keep=uDim*(1.-.9*gone); c=c*(1.-o.a*.94*(1.-.88*gone))+o.rgb*F*keep;
     c=mix(c,uMid*.42+uDeep,uHush*smoothstep(.05,.24,-d.y));
   }
   gl_FragColor=vec4(c,1.);
@@ -75,8 +75,3 @@ void main(){ if(vP.y<0.) discard; vec3 n=normalize(vN), v=normalize(vec3(cameraP
   // The disc is behind: it catches the bevels, brightest near the top.
   float edge=1.-smoothstep(.5,.96,abs(n.z)), lit=pow(max(dot(n,normalize(uDir+vec3(0.,.7,.1))),0.),1.2); c+=uDisc*edge*lit*mix(.3,.85,rise)+uDisc*pow(1.-clamp(abs(dot(n,v)),0.,1.),3.)*.35*rise;
   c+=mix(uHor,uMid,.4)*.18*(1.-rise); c=min(c,uHi*.86+uDisc*.05); gl_FragColor=vec4(c,1.); }`;
-export const GILT_FRAG = /* glsl */ `${SURFACE}
-void main(){ if(vP.y<0.) discard; vec3 n=normalize(vN), v=normalize(vec3(cameraPosition.x,cameraPosition.y*uS,cameraPosition.z)-vP), r=reflect(-v,n); float key=clamp(dot(n,normalize(vec3(-.5,.7,.6))),0.,1.), up=clamp(r.y*.5+.5,0.,1.);
-  vec3 gold=vec3(1.,.53,.16); vec3 c=gold*(.10+.62*pow(key,2.2)+.35*smoothstep(.45,.95,up))+gold*uDisc*pow(max(dot(r,normalize(vec3(.35,.45,.8))),0.),14.)*.9; gl_FragColor=vec4(c,1.); }`;
-export const PICTURE_FRAG = /* glsl */ `${SURFACE} uniform sampler2D map;
-void main(){ if(vP.y<0.) discard; vec3 c=texture2D(map,vU).rgb; vec2 e=min(vU,1.-vU); c*=.9*mix(.55,1.,smoothstep(0.,.05,min(e.x*.8,e.y))); gl_FragColor=vec4(c,1.); }`;

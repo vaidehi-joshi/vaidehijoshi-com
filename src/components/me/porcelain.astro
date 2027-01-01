@@ -1,13 +1,19 @@
 ---
-/** Who she is, told the way this film tells things. */
-import { artist, works } from "../../data/works";
-const { at, face } = Astro.props as { at: string; face: string };
+/** What she is made of. The words are painted on the tiles in the scene; here they are again for reading aloud, and for a page without 3D. */
+import { Image } from "astro:assets";
+import tiles from "../../assets/me/porcelain-tiles.webp";
+import { artist } from "../../data/works";
+const { at } = Astro.props as { at: string; face: string };
 ---
 <section class="cap me" data-pin="me" data-at={at}>
-  <h2>About the artist</h2>
-  <img class="face" src={face} alt="" width={640} height={800} loading="lazy" />
-  {artist.study.map(([a, b, c]) => <p><strong>{a}</strong><br />{b}, {c}</p>)}
-  <p><strong>Skills</strong><br />{artist.skills}</p>
-  <p><strong>Awards</strong><br />{artist.awards.map((a) => <>{a}<br /></>)}</p>
-  <button type="button" class="more" data-gallery>See all {works.length} works</button>
+  <Image class="tiles" src={tiles} width={704} alt="Vaidehi Joshi, painted in cobalt blue on white porcelain tiles joined with gold." loading="lazy" />
+  <div class="said">
+    <h2>What I'm made of</h2>
+    <ul class="study">{artist.study.map(([a, b, c]) => <li><strong>{a}</strong><span>{b}</span><span>{c}</span></li>)}</ul>
+    <h3>Skills</h3>
+    <ul class="skills">{artist.skills.split(", ").map((s) => <li>{s}</li>)}</ul>
+    <h3>Awards</h3>
+    <ul class="awards">{artist.awards.map((a) => <li>{a}</li>)}</ul>
+  </div>
+  <button type="button" class="more" data-gallery data-part="more">See everything I've built</button>
 </section>

@@ -1,1 +1,18 @@
-/* steam: caption layout */
+/* steam: her story stands on the fogged glass. The short words are written by the scene, in the boxes this page gives them. */
+.film[data-take="steam"] .me dl { margin: 0; display: grid; gap: clamp(0.9rem, 2.3vh, 1.35rem); } .film[data-take="steam"] .me dd { margin: 0; } .film[data-take="steam"] .me dd :is(strong, span) { display: block; }
+.film[data-take="steam"]:not([data-flat]) .me { left: 54.5vw; right: var(--edge); top: 52%; width: auto; max-width: 39rem; translate: 0 -50%; display: block; color: #fff8f0; font-size: clamp(0.9375rem, 1.12vw, 1.1875rem); line-height: 1.5; text-shadow: 0 1px 2px rgb(40 18 58 / 0.55), 0 0 18px rgb(40 18 58 / 0.5); }
+.film[data-take="steam"]:not([data-flat]) .me :is(h2, dt) { color: transparent; text-shadow: none; white-space: nowrap; user-select: none; }
+.film[data-take="steam"]:not([data-flat]) .me h2 { height: clamp(5.5rem, 18.5vh, 10.5rem); margin: 0 0 clamp(1rem, 3.2vh, 2rem); width: 32rem; max-width: 100%; font-size: 1rem; }
+.film[data-take="steam"]:not([data-flat]) .me dl > div { display: grid; grid-template-columns: clamp(8.5rem, 12.2vw, 13rem) 1fr; column-gap: clamp(1.25rem, 2vw, 2.25rem); align-items: start; }
+.film[data-take="steam"]:not([data-flat]) .me dt { height: clamp(2.75rem, 3.6vw, 3.75rem); margin-top: -0.3rem; }
+.film[data-take="steam"]:not([data-flat]) .me dd strong { font-weight: 700; font-size: 1.12em; }
+.film[data-take="steam"]:not([data-flat]) .me .more { margin-top: clamp(1.1rem, 3vh, 1.75rem); margin-left: calc(clamp(8.5rem, 12.2vw, 13rem) + clamp(1.25rem, 2vw, 2.25rem)); text-shadow: none; }
+@media (max-aspect-ratio: 9/10) {
+  .film[data-take="steam"]:not([data-flat]) .me { left: 1.1rem; right: 1.1rem; top: auto; bottom: 1.25rem; translate: none; font-size: 0.9375rem; line-height: 1.38; }
+  .film[data-take="steam"]:not([data-flat]) .me h2 { height: 4rem; margin-bottom: 0.6rem; width: 13rem; }
+  .film[data-take="steam"]:not([data-flat]) .me dl { gap: 0.6rem; } .film[data-take="steam"]:not([data-flat]) .me dl > div { grid-template-columns: 5rem 1fr; column-gap: 0.8rem; } .film[data-take="steam"]:not([data-flat]) .me dd strong { font-size: 1em; }
+  .film[data-take="steam"]:not([data-flat]) .me dt { height: 1.75rem; margin-top: -0.15rem; } .film[data-take="steam"]:not([data-flat]) .me .more { margin: 0.8rem 0 0 5.8rem; }
+}
+/* No 3D: the same words, plainly, with her picture. */
+.film[data-take="steam"][data-flat] .me dt { font-weight: 700; color: #ffc27a; } .film[data-take="steam"][data-flat] .me .face { width: 16rem; border-radius: 0.75rem; background: linear-gradient(#5b3f8f, #c4766a); } .film[data-take="steam"][data-flat] .me h2::first-letter { text-transform: uppercase; }
+.film[data-take="steam"]:not([data-flat]) .me :is(dd, .more) { opacity: var(--in, 1); }
