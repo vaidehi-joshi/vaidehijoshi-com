@@ -57,7 +57,7 @@ vec2 stir(vec3 p){ float t=uT*.022+uPour.w*1.3; p.xz+=vec2(9.,-12.); p.xz+=11.*s
 /** One long fold, where x crosses zero: crisp on one side, falling away softly on the other. */
 float crease(float x, float soft1, float crisp){ x=x>0.?x/soft1:x/crisp; return exp(-x*x); }
 /** Marbled silk: long folds that run side by side, drift together and apart, and fade out along their way. 0 at the bottom of a fold, 1 beside it. */
-float marble(vec2 p){ float t=uT*.02; vec2 q=vec2(p.x*.80+p.y*.60,p.y*.80-p.x*.60)*.0115; q.x+=.62*sin(q.y*1.05+.6+t*.5)+.30*sin(q.y*2.1+q.x*.7+2.1-t*.4)+.10*sin(q.y*4.3-q.x*1.3+t*.6); q.y+=.35*sin(q.x*1.3+1.1);
+float marble(vec2 p){ float t=uT*.02; vec2 q=vec2(p.x*.80+p.y*.60,p.y*.80-p.x*.60)*${steps < 60 ? ".0170" : ".0115"}; /* narrower on a phone, so there are always a few in the picture */ q.x+=.62*sin(q.y*1.05+.6+t*.5)+.30*sin(q.y*2.1+q.x*.7+2.1-t*.4)+.10*sin(q.y*4.3-q.x*1.3+t*.6); q.y+=.35*sin(q.x*1.3+1.1);
   return clamp(1.-(.53+.37*sin(q.y*1.1+q.x*.5))*crease(sin(q.x*2.4),.66,.20)-(.31+.31*sin(q.y*.9-q.x*.8+2.4))*crease(sin(q.x*3.9+.9*sin(q.y*.8)+1.7),.60,.22)-(.12+.12*sin(q.y*1.4+q.x+4.))*crease(sin(q.x*7.3+1.4*sin(q.y*.9+2.)),.6,.35),0.,1.); }
 /** How high smooth cream reaches, q being the spot after the currents. This is for the night; in the morning it sinks into the folds it will lie in at last, and those are so shallow that one look per pixel is enough. */
 float silk(vec2 q){ vec2 a=textureLod(uHeads,q*.0024375+.375,0.).rg-.45; float n=textureLod(uHeads,q*.00104+.175,0.).r-.45; return ${TOP.toFixed(2)}+5.-(34.*(1.-clamp(a.r*1.05,0.,1.3))+16.*(1.-n)-(a.g-.35)*8.); }
@@ -82,7 +82,7 @@ void main(){
   vec3 amber=mix(vec3(1.),vec3(.76,.74,.50),uDawn), shadeC=uMid*.62+uZen*.5, poolC=(uHor*1.7+uSide*1.6+uHi*.08)*amber, lightC=mix(uHor*1.5+uSide*mix(1.,.5,uDawn),uSide*mix(3.,2.1,uDawn),k)+uHi*.06, creamC=vec3(.94,.88,1.10), rimC=uDisc*.6, brew=vec3(.028,.020,.062);
   lightC=mix(lightC*mix(.675,1.35,clamp(moon+uDawn*.5,0.,1.)),creamC,uCream); shadeC=mix(shadeC,vec3(.085,.060,.165),uCream);
   lightC+=uDisc*.33*uNear*uDawn*(1.-k); lightC*=amber;
-  vec3 silkHi=mix(vec3(.94,.88,1.10),mix(vec3(1.08,.74,.46),vec3(1.07,.80,.57),uFoam),uDawn), silkLo=mix(vec3(.075,.038,.24),mix(vec3(.10,.05,.32),vec3(.80,.50,.30),uFoam),uDawn);
+  vec3 silkHi=mix(vec3(.94,.88,1.10),mix(vec3(1.08,.74,.46),vec3(1.07,.80,.57),uFoam),uDawn), silkLo=mix(vec3(.075,.038,.24),mix(vec3(.10,.05,.32),vec3(.56,.30,.15),uFoam),uDawn);
   vec4 milk=vec4(0.); float M=0., tone=1.; vec2 below=uEye.xz+d.xz*((uEye.y-(${TOP.toFixed(2)}))/-d.y); if(${what === "cloud" ? "false" : "uDawn>.5"}) tone=marble(below); /* right below us it lies still first */ if(${what === "cloud" ? "false" : "uMilk>0."}){ M=uMilk>=1.?1.:smoothstep(.1,.9,uMilk*2.-clamp((uEye.z-below.y+40.)*.0062,0.,1.)); if(M>0.){ milk=vec4(tint(silkLo,silkHi,tone),mix(1.,tone,uFolds)); if(M>=1.){ gl_FragColor=milk; return; } } }
   float front=mix(mix(.5,1.,smoothstep(.80,.45,-d.y)),1.,uNear);
   // It has finished coming in before any of it turns to cloud. How far it has come needs one look per pixel, and where there is none yet, that is all.
