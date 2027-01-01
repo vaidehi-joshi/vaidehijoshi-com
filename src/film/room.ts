@@ -1,4 +1,4 @@
-import { AdditiveBlending, BoxGeometry, CanvasTexture, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Path, PlaneGeometry, PointLight, Shape, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
+import { AdditiveBlending, BoxGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DataTexture, DoubleSide, ExtrudeGeometry, Group, InstancedMesh, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Path, PlaneGeometry, PointLight, Shape, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, TubeGeometry, Vector2, Vector3 } from "three";
 import { makeEllie } from "./ellie";
 import { box, ell, sculpt, seeded } from "./sdf";
 
@@ -6,11 +6,14 @@ const std = (color: string, roughness = 0.8, more = {}) => new MeshStandardMater
 const lit = (color: string, k: number) => new MeshBasicMaterial({ color: new Color(color).multiplyScalar(k) });
 const W = 1.15, FLOOR = 0.3, TOP = 2.12, BACK = -2.5, SILL = 0.8, HEADER = 1.88, HALF = 0.8;
 
-function glowTexture() {
-  const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d")!, g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(255,255,255,.45)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** A small picture, worked out pixel by pixel from the top left. Not painted on a canvas: Safari adds noise to those against fingerprinting, and it shows. */
+function pixels(w: number, h: number, at: (x: number, y: number) => number[]) {
+  const d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) d.set([...at(x + 0.5, y + 0.5), 255].slice(0, 4), ((h - 1 - y) * w + x) * 4);
+  const t = new DataTexture(d, w, h); t.colorSpace = SRGBColorSpace; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
 }
+/** White, fading out from the middle. */
+const glowTexture = () => pixels(128, 128, (x, y) => { const r = Math.min(1, Math.hypot(x - 64, y - 64) / 64); return [255, 255, 255, 255 * (r < 0.25 ? 1 - 2.2 * r : 0.6 * (1 - r))]; });
 
 export function makeRoom(phone: boolean) {
   const root = new Group(), rnd = seeded(11), add = (m: Object3D, x = 0, y = 0, z = 0, p: Object3D = root) => { m.position.set(x, y, z); p.add(m); return m; };
@@ -53,8 +56,8 @@ export function makeRoom(phone: boolean) {
   B(1.9, 0.035, 0.56, wood, 0, 0.74, -0.38); for (const s of [-1, 1]) B(0.05, 0.44, 0.45, wood, s * 0.88, 0.51, -0.38);
   const lap = new Group(); lap.position.set(0.42, 0.76, -0.4); lap.rotation.y = 2.55; root.add(lap); const metal = std("#a9a3c4", 0.35, { metalness: 0.7 });
   B(0.32, 0.012, 0.22, std("#6f6991", 0.85, { metalness: 0.1 }), 0, 0.006, 0, lap); const lid = new Group(); lid.position.set(0, 0.012, -0.11); lid.rotation.x = -0.32; lap.add(lid); B(0.32, 0.21, 0.008, metal, 0, 0.105, 0, lid);
-  const code = document.createElement("canvas"); code.width = 320; code.height = 210; { const x = code.getContext("2d")!; x.fillStyle = "#1a1238"; x.fillRect(0, 0, 320, 210); const c = ["#8b5cff", "#ffb45e", "#7fd4ff", "#efe9ff"]; for (let i = 0; i < 13; i++) { let l = 16 + (i % 4) * 14; for (let k = 0; k < 3; k++) { const w = 18 + rnd() * 60; x.fillStyle = c[Math.floor(rnd() * 4)]; x.fillRect(l, 14 + i * 14, w, 6); l += w + 8; } } }
-  const ct = new CanvasTexture(code); ct.colorSpace = SRGBColorSpace; const scr = new Mesh(new PlaneGeometry(0.3, 0.19), new MeshBasicMaterial({ map: ct })); add(scr, 0, 0.105, 0.005, lid);
+  const bars: [number, number, number, number[]][] = [], ink = ["#8b5cff", "#ffb45e", "#7fd4ff", "#efe9ff"].map(rgb), night = rgb("#1a1238"); for (let i = 0; i < 13; i++) { let l = 16 + (i % 4) * 14; for (let k = 0; k < 3; k++) { const w = 18 + rnd() * 60; bars.push([14 + i * 14, l, l + w, ink[Math.floor(rnd() * 4)]]); l += w + 8; } }
+  const ct = pixels(320, 210, (x, y) => bars.find(([top, from, to]) => y > top && y < top + 6 && x > from && x < to)?.[3] ?? night); const scr = new Mesh(new PlaneGeometry(0.3, 0.19), new MeshBasicMaterial({ map: ct })); add(scr, 0, 0.105, 0.005, lid);
   const bk = ["#ff9f5a", "#7a5cff", "#efe6d6", "#c44f6b", "#3f7ad6", "#e8c069"];
   for (let i = 0; i < 4; i++) { const b = B(0.23 - i * 0.012, 0.032, 0.165, std(bk[i], 0.7), -0.62, 0.775 + i * 0.033, -0.36); b.rotation.y = (rnd() - 0.5) * 0.5; }
   const lamp = new Group(); add(lamp, -0.66, 0.89, -0.36); const stem = new Mesh(new CylinderGeometry(0.007, 0.007, 0.32), std("#e8c069", 0.3, { metalness: 1 })); add(stem, 0, 0.16, 0, lamp);
@@ -63,8 +66,7 @@ export function makeRoom(phone: boolean) {
 
   // Back of the room
   for (let r = 0; r < 3; r++) { const y = 1.0 + r * 0.36; B(1.5, 0.028, 0.2, wood, -0.2, y, BACK + 0.14); let x = -0.9; while (x < 0.45) { const w = 0.028 + rnd() * 0.035, h = 0.17 + rnd() * 0.11; if (rnd() > 0.13) B(w, h, 0.14, std(bk[Math.floor(rnd() * 6)], 0.8), x + w / 2, y + 0.014 + h / 2, BACK + 0.14); else x += 0.06; x += w + 0.004; } }
-  const poster = document.createElement("canvas"); poster.width = 400; poster.height = 560; { const x = poster.getContext("2d")!; x.scale(2, 2); x.fillStyle = "#f3dcc0"; x.fillRect(0, 0, 200, 280); x.fillStyle = "#ff8a4a"; x.beginPath(); x.arc(100, 104, 56, 0, 7); x.fill(); x.fillStyle = "#f3dcc0"; for (let i = 0; i < 5; i++) x.fillRect(38, 108 + i * 11, 124, 2 + i * 1.3); x.fillStyle = "#2a1a4a"; x.font = "800 27px 'Archivo Variable', sans-serif"; x.textAlign = "center"; x.fillText("It depends.", 100, 226); }
-  const pt = new CanvasTexture(poster); pt.colorSpace = SRGBColorSpace; const print = std("#fff", 0.9, { map: pt }); add(new Mesh(new PlaneGeometry(0.42, 0.59), print), 0.83, 1.5, BACK + 0.03);
+  const pt = pixels(1, 1, () => rgb("#f6e3c8")); /* blank paper, until the poster has loaded */ const print = std("#fff", 0.9, { map: pt }); add(new Mesh(new PlaneGeometry(0.42, 0.59), print), 0.83, 1.5, BACK + 0.03);
   const chair = std("#6e4fd0", 0.8); const seat = new Mesh(sculpt((x, y, z) => box(x, y, z, [0, 0.8, 0], [0.23, 0.17, 0.035], 0.035), [-0.26, 0.6, -0.06], [0.26, 1, 0.06], 0.014), chair); seat.castShadow = true; add(seat, 0, -0.04, -1.04); B(0.42, 0.07, 0.4, chair, 0, 0.6, -0.85); B(0.05, 0.3, 0.05, dark, 0, 0.45, -0.85);
 
   // Fairy lights: inside along the ceiling, outside under the eaves

@@ -46,5 +46,5 @@ export default function make(kit: Kit): Take {
       },
     };
   });
-  return { ...film, draw(t) { if (poster.image && kit.room.print.map !== poster) { kit.room.print.map = poster; kit.room.print.needsUpdate = true; } wake(); film.draw(t); } };
+  return { ...film, draw(t) { if (poster.image) kit.room.print.map = poster; wake(); film.draw(t); } };
 }

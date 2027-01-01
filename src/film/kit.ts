@@ -86,7 +86,7 @@ export function play(host: HTMLElement, make: (kit: Kit) => Take, opt: Options):
       const w = [...v]; if (tall) w[6] = mix(41, 47, 1 - ramp(t, 0.4, 1.9)) + Math.max(0, v[6] - 31); kit.aim(w, tall ? { oy: 0.15 * k, sway: 0.1 * mix(0.4, 1, k) } : { ox: 0.225 * k * Math.min(1, size.w / size.h / 1.6), sway: 0.1 * mix(0.4, 1, k) }); plume((1 - sip) * (1 - ramp(t, 2.8, 3.2)));
     },
     close(v, k, up) {
-      kit.light(1); room.ellie.tick(clock); girl.pose({ sip: 0, shut: 0, dive: 0, t: clock, turn: -0.12 }); const w = [...v]; if (size.tall) w[6] = mix(v[6], 50, k); kit.aim(w, { up, sway: 0.06 * k, ...(size.tall ? { oy: 0.13 * k } : { ox: -0.17 * k * Math.min(1, size.w / size.h / 1.6) }) }); plume(k);
+      kit.light(1); room.ellie.tick(clock); girl.pose({ sip: 0, shut: 0, dive: 0, t: clock, turn: -0.12 }); const w = [...v]; if (size.tall) w[6] = mix(v[6], 50, k); kit.aim(w, { up, sway: 0.06 * k, ...(size.tall ? { oy: 0.13 * k } : { /* the squarer the picture, the further over, so the lamp never stands behind the last words */ ox: -k * clamp((0.592 * size.h) / size.w - 0.165, 0.17, 0.28) }) }); plume(k);
     },
     show(scene, glow, k = cam) { pass.scene = scene; pass.camera = k; bloom.strength = glow; composer.render(); },
     film(scene, k, to) { renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, k); renderer.setRenderTarget(null); },
