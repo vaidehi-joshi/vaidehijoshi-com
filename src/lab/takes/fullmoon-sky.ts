@@ -68,7 +68,7 @@ ${near ? /* glsl */ `
   if(uEye.y+d.y*e>uNear.z*70.+5.){ gl_FragColor=vec4(0.); return; } s=max(s,0.); s+=jit*.9;
   for(int i=0;i<${steps};i++){
     if(s>e+9.||left<.02) break; vec3 p=uEye+d*s, q=p-carried*s; q.xz=drift(q.xz,0.); float k=clamp((e-s)/(e-max((uEye.z-uNear.y)/-d.z,0.)),0.,1.), back=max(0.,s-e), big, side=aisle(p.x), roof=uNear.z*(uEye.z-p.z)+side*2.2-1.2-back*back*.06, h=under(roof,1.5+heads(q.xz,1.,0.)-k*uNear.w)-opened*s, in1=min(inside(q,h,1.,0.,big),roof+.6-p.y+(big-.75)*3.6);
-    if(uWideSky>0.) in1=mix(in1,max(in1,roof-.2-k*uNear.w-p.y+(big-.5)*3.6),uWideSky); // from further back you look down into the folds, so there they are only so deep: no holes
+    if(uWideSky>0.) in1=mix(in1,max(in1,roof+.35-k*uNear.w-p.y+max(-.25,(big-.5)*3.2)),smoothstep(0.,.4,uWideSky)); // from further back you look down into the folds, so there they are only so deep: no holes
     float a0=smoothstep(0.,1.3,in1), st=max(.55+s*.004,-in1*.55);
     if(a0>0.){ float b2; vec3 q2=q+L*3.; float to=inside(q2,under(roof,1.5+heads(q2.xz,1.,0.)-k*uNear.w)-opened*s,1.,0.,b2), open=exp(-max(0.,to)*.62), a=1.-exp(-a0*st*1.3), sky=clamp(1.+(p.y-h)*.2,0.,1.);
       float far=1.-smoothstep(0.,.62,k); vec3 c=mix(shadeC*(.65+.7*big),lightC,clamp(open*(.08+.3*far)+sky*.08*big,0.,1.)); c=mix(c,rimC,road*open*open*(1.-a0*.6)*(.06+.5*far)); c=mix(c,M,.15*far*far);
