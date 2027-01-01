@@ -29,7 +29,7 @@ import "../styles/receipt.css";
       {highlights.map((h, i) => <section class="cap fact" data-at={`${cut.facts[i] - cut.hold},${cut.facts[i] + cut.hold}`}><h2><span class="big">{h.big} </span>{h.head}</h2><p>{h.body}</p></section>)}
       <Receipt at={`${cut.me[0] - 0.45},${cut.me[1]}`} />
       <section class="cap end" id="hello" data-at={`${cut.end - 0.55},999`}>
-        <h2>And that was one sip.</h2>
+        <h2>And that <span>was one sip.</span></h2>
         <p>Time for a second sip?</p>
         <p class="links"><a class="main" href={`mailto:${site.email}`}>Email me</a><a href={site.resume}>Resume</a><a href={site.github}>GitHub</a><a href={site.linkedin}>LinkedIn</a></p>
       </section>
@@ -43,7 +43,7 @@ import "../styles/receipt.css";
   import { cut } from "../film/timing";
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!, root = $("[data-film]"), host = $("[data-host]"), veil = $("[data-veil]");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches, caps = [...root.querySelectorAll<HTMLElement>("[data-at]")].map((el) => ({ el, at: el.dataset.at!.split(",").map(Number), on: -1 }));
-  const soft = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); }, range = () => document.documentElement.scrollHeight - innerHeight;
+  const soft = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); }, range = () => root.offsetHeight - host.offsetHeight; // not innerHeight: on a phone that changes whenever the browser's bar comes or goes
   const onFrame = (t: number, far: number) => {
     for (const c of caps) {
       const [a, b] = c.at, i = still ? +(t >= a - 0.1) : soft((t - a) / 0.34), o = still ? +(t <= b + 0.1) : 1 - soft((t - b + 0.34) / 0.34), v = Math.min(i, o); if (v === c.on) continue; c.on = v;
@@ -54,13 +54,13 @@ import "../styles/receipt.css";
   let film: Player | undefined;
   // To either end: fade over, don't race through the whole film. Then the keyboard is there too, once the words are.
   for (const a of root.querySelectorAll<HTMLElement>("[data-go]")) a.addEventListener("click", (e) => {
-    if (root.dataset.flat !== undefined) return; e.preventDefault(); const end = a.dataset.go === "end"; film?.leap(); scrollTo({ top: end ? range() : 0, behavior: "instant" }); setTimeout(() => $(end ? ".end .main" : "[data-go]").focus({ preventScroll: true }), end ? 900 : 0);
+    if (root.dataset.flat !== undefined) return; e.preventDefault(); const end = a.dataset.go === "end"; film?.leap(); scrollTo({ top: end ? document.documentElement.scrollHeight : 0, behavior: "instant" }); setTimeout(() => $(end ? ".end .main" : "[data-go]").focus({ preventScroll: true }), end ? 900 : 0);
   });
   const start = async () => {
     try {
       const [{ play }, { default: make }] = await Promise.all([import("../film/kit"), import("../film/film"), document.fonts.load("850 40px 'Archivo Variable'", "$65M").catch(() => {})]);
       film = play(host, make, { length: cut.length, still, stills: [0, 2.05, ...cut.facts, cut.me[0] + 0.3, cut.length], onFrame, part: (name) => root.querySelector<HTMLElement>(`[data-part="${name}"]`) });
-      const read = () => film!.seek((scrollY / Math.max(1, range())) * cut.length); addEventListener("scroll", read, { passive: true }); addEventListener("resize", read); read(); root.dataset.ready = "";
+      const read = () => film!.seek(Math.min(1, scrollY / Math.max(1, range())) * cut.length); addEventListener("scroll", read, { passive: true }); addEventListener("resize", read); read(); root.dataset.ready = "";
       root.toggleAttribute("data-still", still);
     } catch (e) { console.error(e); root.dataset.flat = ""; }
   };

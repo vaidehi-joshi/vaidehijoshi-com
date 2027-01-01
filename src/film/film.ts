@@ -42,7 +42,7 @@ export default function make(kit: Kit): Take {
           const a = t - F[i], stands = ramp(a, i ? -0.8 : -0.88, -0.14) * (1 - ramp(a, 0.44, 1)), tallest = Math.min(up ? 0.16 * fit : 0.3, (up ? 0.86 * shape : 1.8 * R0) / f.width) * V;
           f.put(pace * (F[i] - F[0]), at(FOOT, 0) - (1 - stands) * (tallest * 1.06 + V * 0.06), tallest, 0.09 - a * 0.2, 2.2 - a * 1.3, stands);
         });
-        row.render(kit.cam, /* none in sight while we look up */ el - Math.atan(half) < 0.035); kit.show(row.scene, mix(0.26, 0.012, ease(t, IN + 0.05, IN + 0.6) * (1 - ease(back, 0.2, 1))));
+        row.render(kit.cam, /* none in sight while we look up */ el - Math.atan(half * ((2 * kit.size.full) / kit.size.h - 1)) < 0.035); kit.show(row.scene, mix(0.26, 0.012, ease(t, IN + 0.05, IN + 0.6) * (1 - ease(back, 0.2, 1))));
       },
     };
   });

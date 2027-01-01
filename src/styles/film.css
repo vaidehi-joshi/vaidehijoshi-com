@@ -1,5 +1,7 @@
 .film { --edge: clamp(1.25rem, 4vw, 4.5rem); height: calc((var(--len) + 1) * 100vh); background: #0b0820; color: #f8f4ff; }
 .film .stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #0b0820; }
+/* The stage is as tall as the page with the phone's browser bar showing, so no words ever hide behind it. The picture goes on below, for when the bar is gone. */
+@supports (overflow: clip) and (height: 100lvh) { .film { overflow: clip; } .film:not([data-flat]) .stage { overflow: visible; } .film:is(.film) :is(.host, .veil) { bottom: calc(100svh - 100lvh); } }
 /* The first picture, there from the start; the living one fades in over it. The house keeps its place at any width. */
 .film .first img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 72.5% 50%; }
 .film :is(.host, .veil) { position: absolute; inset: 0; } .film .host { opacity: 0; transition: opacity 1.4s; } .film[data-ready] .host { opacity: 1; } .film canvas { display: block; width: 100%; height: 100%; } .film .veil { background: #0b0820; opacity: 0; pointer-events: none; }
@@ -15,7 +17,7 @@
 .film .line { font-size: clamp(1.75rem, 3.6vw, 3.75rem); line-height: 1.02; text-shadow: 0 2px 30px rgb(8 5 26 / 0.7); } .film .left { left: var(--edge); bottom: 10vh; max-width: 8.5em; } .film .right { right: var(--edge); bottom: 10vh; max-width: 8.5em; text-align: right; }
 /* The words lie in the shade of the nearest bank of cloud. */
 .film .fact { left: 0; right: 0; bottom: 8.5vh; text-align: center; padding-inline: 1.25rem; text-shadow: 0 1px 16px rgb(12 5 36 / 0.6); } .film .fact h2 { font-size: clamp(1.625rem, 2.7vw, 2.75rem); line-height: 1.02; } .film .cap.fact p { white-space: pre-line; text-wrap: balance; margin: 0.75rem auto 0; max-width: 32rem; font-size: clamp(1.0625rem, 1.3vw, 1.25rem); line-height: 1.45; color: #f3ecff; } .film .big { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.film .end { right: 2vw; bottom: 12vh; width: 30vw; } .film .end h2 { font-size: clamp(2.25rem, 4.1vw, 4.75rem); line-height: 0.92; } .film .end p { margin-top: 1rem; font-size: clamp(1.0625rem, 1.4vw, 1.3rem); }
+.film .end { right: 2vw; bottom: 12vh; width: 30vw; } .film .end h2 { font-size: clamp(2.25rem, 4.1vw, 4.75rem); line-height: 0.92; } .film .end h2 span { white-space: nowrap; } .film .end p { margin-top: 1rem; font-size: clamp(1.0625rem, 1.4vw, 1.3rem); }
 /* In the corner of the first picture the way to the last one, and the other way round. */
 .film .corner { right: var(--edge); bottom: 1.25rem; font-size: clamp(1.0625rem, 1.4vw, 1.3rem); } .film .corner a { display: inline-flex; align-items: center; gap: 0.35em; min-height: 2.75rem; color: #ffc27a; text-decoration: none; } .film .corner svg { transition: translate 0.3s; } .film .corner a:hover svg { translate: 0 -0.2em; } .film .skipper a:hover svg { translate: 0 0.2em; }
 .film .skipper { bottom: calc(clamp(1.5rem, 7vh, 5rem) - 0.55rem); /* level with "Scroll to come in" */ }
@@ -30,6 +32,6 @@
   .film .first img { object-position: 50% 50%; } .film .open { right: 1.25rem; width: auto; } .film h1 { font-size: min(20vw, 13vh); } .film :is(.left, .right) { bottom: 5vh; } .film .left { right: 1.25rem; } .film .right { left: 1.25rem; max-width: none; text-align: left; } .film .line { font-size: clamp(1.75rem, 8vw, 3.5rem); }
   .film[data-still] .left { bottom: auto; top: 5rem; } .film .links { gap: 0.5rem 1.1rem; } .film .links .main { padding-inline: 1rem; }
   .film .fact { bottom: 11vh; }
-  .film .end { left: 1.25rem; right: 1.25rem; bottom: 0; width: auto; padding-bottom: 4.25rem; } .film .corner:not(.skipper) { bottom: 0.75rem; } .film .end::before { content: ""; position: absolute; z-index: -1; inset: -7rem -1.25rem 0; background: linear-gradient(transparent, rgb(14 7 36 / 0.86) 45%); }
+  .film .end { left: 1.25rem; right: 1.25rem; bottom: 0; width: auto; padding-bottom: 4.25rem; } .film .corner:not(.skipper) { bottom: 0.75rem; } .film .end::before { content: ""; position: absolute; z-index: -1; inset: -7rem -1.25rem 0; bottom: calc(100svh - 100lvh); background: linear-gradient(transparent, rgb(14 7 36 / 0.86) 45%); }
 }
 @media (max-width: 420px) { .film .top span { gap: 0.875rem; } .film .top :is(a, button) { font-size: 0.9375rem; } }
