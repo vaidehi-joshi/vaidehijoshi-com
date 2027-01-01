@@ -13,7 +13,7 @@ export default function make(kit: Kit): Take {
   const /** How far away the figures are, in metres, once the first one stands. */ FAR = 110, /** The ball hangs this high over the horizon, in degrees: low, so the clouds cross its foot. */ LOW = 2.6, base = Math.tan(LOW * RAD), /** Where the figures stand, in picture heights from the middle. */ FOOT = -0.1;
   /** How big the ball is, as a part of the picture's height (its radius). It grows until the last figure has gone, then goes back to its size in the coffee. Smoothed as a logarithm, so it comes closer at an even pace. */
   const coffee = (lens: number) => BALL / 2 / Math.tan((lens * RAD) / 2), SMALL = coffee(LENS), growth = (from: number, whole: number, first: number, last: number) => curve([[IN + 0.01, from], [5.65, whole], [F[0] - 0.1, first], [LAST, last], [WHOLE, whole * 1.03], [OUT - 0.06, SMALL]].map(([t, r]) => [t, Math.log(r)]));
-  const wide = growth(SMALL, 0.43, 0.56, 0.66), /* On a phone the way down into the cup ends on a wider lens. */ tall = growth(coffee(LENS + 10), 0.2, 0.262, 0.31);
+  const wide = growth(SMALL, 0.43, 0.56, 0.66), tall = growth(SMALL, 0.2, 0.262, 0.31);
   /** How high we look, in degrees: always straight at the ball. */
   const tilt = (sink: number, clear: number) => curve([[IN + 0.05, 56], [5.4, clear], [6.35, LOW], [LAST - 0.15, LOW], [LAST + 0.3, sink], [WHOLE, clear], [OUT - 0.1, 56]]), tiltWide = tilt(5.5, 15), tiltTall = tilt(7, 25);
   return throughTheCup(kit, cut, (sky) => {

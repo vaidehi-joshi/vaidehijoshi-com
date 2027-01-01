@@ -67,7 +67,7 @@ export function throughTheCup(kit: Kit, cut: Cut, make: (sky: Sky) => Middle): T
           const sip = ramp(t, 1.5, 2.05) * (1 - ramp(t, 2.65, 3.85)); kit.girl.pose({ sip, shut: ramp(t, 1.8, 2.05) * (1 - ramp(t, 2.45, 2.75)), dive: 0, t: kit.clock, turn: 0.16 * (1 - ease(t, 2.4, 3)) }); kit.coffee.getWorldPosition(mid);
           const [far, a, lift, f] = over(t), d = far * (tall ? 1 + 0.4 * ease(t, 2.2, 2.7) * (1 - ease(t, 3.3, IN)) : 1), g = ease(t, 1.95, 2.5), y = mid.y + Math.sin(a * RAD) * d, z = mid.z + Math.cos(a * RAD) * d, q = [0, y, z, 0, mid.y + lift, mid.z, f]; for (let i = 0; i < 7; i++) p[i] = mix(p[i], q[i], g);
           // Upright all the way down and with less and less sway, so it can hang right above the mug.
-          dir.set(0, p[4] - p[1], p[5] - p[2]).normalize(); up.set(0, Math.max(0, -dir.z), dir.y); if (tall) p[6] = 41 + Math.max(0, p[6] - 31); kit.aim(p, { up, near: 0.004, sway: 0.04 * (1 - ease(t, 2.4, 3.6)), ox: tall ? 0 : -0.1 * ease(t, 1.85, 2.3) * (1 - ease(t, 2.85, 3.5)) });
+          dir.set(0, p[4] - p[1], p[5] - p[2]).normalize(); up.set(0, Math.max(0, -dir.z), dir.y); if (tall) p[6] = mix(41 + Math.max(0, p[6] - 31), p[6], ease(t, 3.2, IN)); /* wider on phones, but always the same lens at the end */ kit.aim(p, { up, near: 0.004, sway: 0.04 * (1 - ease(t, 2.4, 3.6)), ox: tall ? 0 : -0.1 * ease(t, 1.85, 2.3) * (1 - ease(t, 2.85, 3.5)) });
           const a1 = (1 - ramp(t, 1.5, 1.7)) + ramp(t, 2.8, 3.0) * (1 - ramp(t, 3.05, 3.35)); plume.visible = a1 > 0.02; plume.material.uniforms.uA.value = a1; plume.position.set(mid.x, mid.y + 0.156, mid.z); plume.rotation.y = Math.atan2(p[0], p[2] - mid.z);
         }
         mug(); table.clear(); if (t < 2.6) air.render(kit.cam, 5); return kit.show(kit.world, 0.26);
