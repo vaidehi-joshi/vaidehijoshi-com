@@ -40,7 +40,7 @@ export default function make(kit: Kit): Take {
           const s = (stand[i] - far) / M; if (s < -6) return void (f.root.visible = false); const near = 1 - ramp(s, 10, 40), still = ease(s, 26, 40) * (1 - ease(s, 50, 62)), gap = (F[i - 1] ?? 0) + (tall ? 0.9 : 0.78);
           // Nobody reads two figures at once: the next one only comes out of the haze when the gap in front of it is open.
           f.put(at[i], -stand[i], size[i], 0.5, (tall ? 2.2 : 6) * M * near, -f.split * size[i] * MEET * near, (i ? ease(t, gap, gap + 0.24) * (1 - ease(s, 96, 122)) : 1 - ease(s, 118, 160)), 0.72 * ease(s, 42, i ? 112 : 130));
-          if (still > 0) f.cast(at[i], -stand[i], size[i], 0.5, (tall ? 0.35 : 0.6) * still, mix(0.45, 0.15, i / 3) * still);
+          if (still > 0) f.cast(at[i], -stand[i], size[i], 0.5, (tall ? 0.35 : 0.6) * still, (tall ? 0.45 + 0.2 * (i / 3) : mix(0.45, 0.15, i / 3)) * still); /* on a phone there is only bright cloud behind them */
         });
         uAir.uSwell.value.w = 0; uAir.uFine.value = 1.3; if (k > 0.3) sky.clouds(); uAir.uFine.value = 0; kit.show(sky.scene, 0.26);
       },
