@@ -88,10 +88,10 @@ void main(){
   // At first it is simply the reflected sun, spreading.
   top=mix(mix(uLow,uDisc,smoothstep(-.9,.5,p.y/max(uWide,.1)))*.72,top,smoothstep(.12,.92,uMilk)); c=mix(c,top,milk*smoothstep(0.,.07,uMilk)); gl_FragColor=vec4(c,1.); }`;
 
-/** The same foam, for a film whose clouds turn into it: the clouds lie on it as they are, then their folds are the darker milk, then those make way for her. */
+/** The same foam, for a film whose clouds turn into it. They come in as a picture of smooth milk, with the depth of its folds in alpha. That picture lies on the foam as it is, then only its folds are left as slightly deeper milk, then those make way for her. The bubbles come last. */
 const CLOUDY = FOAM.replace("uniform float uSpan", "uniform sampler2D uSky; uniform vec2 uSkyPx; uniform float uAsSky,uAsInk; uniform float uSpan").replace("void main(){", `void main(){
-  vec2 e0=vec2(1.2,-1.2), p0=gl_FragCoord.xy; vec3 sky0=(texture2D(uSky,(p0+e0.xx)/uSkyPx)+texture2D(uSky,(p0+e0.xy)/uSkyPx)+texture2D(uSky,(p0+e0.yx)/uSkyPx)+texture2D(uSky,(p0+e0.yy)/uSkyPx)).rgb*.25;`)
-  .replace("  float n1=fbm3o(", "  float fold=smoothstep(.60,.10,dot(sky0,vec3(.3,.5,.2))); ink=mix(ink,fold*.62,uAsInk);\n  float n1=fbm3o(").replace("gl_FragColor=vec4(c,1.); }", "c=mix(c,sky0*mix(1.,rim,1.-uAsSky),uAsSky); gl_FragColor=vec4(c,1.); }");
+  vec2 e0=vec2(1.2,-1.2), p0=gl_FragCoord.xy; vec4 sky0=(texture2D(uSky,(p0+e0.xx)/uSkyPx)+texture2D(uSky,(p0+e0.xy)/uSkyPx)+texture2D(uSky,(p0+e0.yx)/uSkyPx)+texture2D(uSky,(p0+e0.yy)/uSkyPx))*.25;`)
+  .replace("calm=(", "calm=(1.-uAsInk)*(").replace("ink+=crema*.42", "ink+=crema*.42*(1.-uAsInk)").replace("top=mix(top,vec3(3.0", "top+=foam*vec3(.10,.085,.17)*(1.-w)*uAsInk; top=mix(top,vec3(3.0").replace("on=step(.60,h1)", "on=(1.-uAsInk)*step(.60,h1)").replace("  float n1=fbm3o(", "  ink=mix(ink,(1.-sky0.a)*.21*(.3+.7*w),uAsInk);\n  float n1=fbm3o(").replace("gl_FragColor=vec4(c,1.); }", "c=mix(c,sky0.rgb,uAsSky); gl_FragColor=vec4(c,1.); }");
 
 const LID = /* glsl */ `uniform sampler2D uStill; uniform vec3 uSun; uniform vec2 uRes; void main(){ vec2 s=gl_FragCoord.xy/uRes; float d=length((s*2.-1.)*vec2(uRes.x/uRes.y,1.)-uSun.xy), a=smoothstep(uSun.z*.42,uSun.z+.002,d); if(a<.003) discard; gl_FragColor=vec4(texture2D(uStill,s).rgb,a); }`;
 
@@ -134,7 +134,7 @@ export function makeTable(kit: Kit, when: { /** The sky turns out to be coffee. 
       if (t > leave) { home(t); sun.set(-0.13, 0.055, 1).normalize().multiplyScalar(60).add(kit.cam.position).project(kit.cam); const sr = Math.tan(0.057) / Math.tan((kit.cam.fov / 2) * RAD); x = mix(x, (sun.x * w) / h, off); y = mix(y, sun.y, off); r = Math.exp(mix(Math.log(r), Math.log(sr), off)); }
       const far = look(x, y, r, lens, 0.03 * ease(t, over + 0.5, over + 1.5) * (1 - off));
       const milk = ease(t, over, over + 0.55), wide = (far * Math.tan(DISC)) / R; foamU.uBrew.value = ease(t, over, over + 0.5); foamU.uMilk.value = milk; foamU.uWide.value = mix(Math.min(wide, 1.1), 1.35, ramp(t, over + 0.1, over + 1.2)); foamU.uSwirl.value = Math.max(1 - ramp(t, over + 0.45, over + 1.75), 0.9 * ramp(t, leave + 0.05, leave + 1.1)); foamU.uGold.value = ease(t, leave + 0.45, leave + 1.15);
-      if (cloudy) { foamU.uBrew.value = foamU.uMilk.value = 1; foamU.uWide.value = 1.35; foamU.uAsSky.value = 1 - ramp(t, over + cloudy.last * 0.34, over + cloudy.last * 0.78); foamU.uAsInk.value = 1 - ramp(t, over + cloudy.last * 0.55, over + cloudy.last); if (t < over + cloudy.last) cloudy.draw(cam, t); }
+      if (cloudy) { foamU.uBrew.value = foamU.uMilk.value = 1; foamU.uWide.value = 1.8; /* so wide that its slow arms never leave bare coffee at the wall */ foamU.uAsSky.value = 1 - ramp(t, over + cloudy.last * 0.1, over + cloudy.last * 0.45); foamU.uAsInk.value = 1 - ramp(t, over + cloudy.last * 0.6, over + cloudy.last); if (t < over + cloudy.last) cloudy.draw(cam, t); }
       light.uDusk.value = 0.5 * ease(t, leave + 0.35, leave + 1.2); if (tall) { light.uBars.value.set(5, 6.3, 6.3, 7.3); light.SUNWARD.value.set(0.94, 0.34); /* shadows fall away from the words below the cup */ } else light.SUNWARD.value.set(0.76, -0.65),  light.uBars.value.set(3.3 + 0.26 * hold, 4.6, 2.05 + 0.2 * hold, 3.2);
       // The sun creeps along while you read. The paper slides in under the light and comes to rest a little crooked.
       const come = ramp(t, when.bill, when.bill + 0.9), miss = 1 - come, tilt = (tall ? 1.1 * RAD : TILT) + miss * 0.16; paper.uTilt.value.set(Math.cos(tilt), Math.sin(tilt));

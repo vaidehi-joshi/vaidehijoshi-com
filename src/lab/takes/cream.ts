@@ -36,7 +36,7 @@ export default function make(kit: Kit): Take {
         /** The same clouds through the camera over her table, blown up to their size. It starts on exactly the last picture of the flight. */
         draw(cam, t) {
           const k = FOAM / LOW, r = spin(t)[0] * RAD, c = Math.cos(r), s = Math.sin(r), { x, y, z } = cam.position; down.fov = cam.fov; down.aspect = cam.aspect; down.up.set(s, 0, -c); down.position.set(CUP[0] + (x * c - z * s) * k, TOP + y * k, CUP[1] + (x * s + z * c) * k); down.lookAt(down.position.x, TOP, down.position.z); down.updateProjectionMatrix(); down.updateMatrixWorld();
-          uAir.uOne.value = 1; sky.hour(1); sky.ball(7.6, LAST[0], 1); light(LAST[1]); u.uPour.value.w = u.uNear.value = 1; u.uCream.value = u.uUnder.value = 0; u.uFoam.value = ease(t, OUT + 0.3, OUT + 1); for (const i of [0, 1, 2, 3]) u.uPad.value[i].w = u.uCastBy.value[i].w = 0; cream.render(down);
+          uAir.uOne.value = 1; sky.hour(1); sky.ball(7.6, LAST[0], 1); light(LAST[1]); u.uPour.value.w = u.uNear.value = 1; u.uCream.value = u.uUnder.value = 0; u.uFoam.value = ease(t, OUT - 0.22, OUT + 0.28); u.uSilk.value = u.uMilk.value = u.uFolds.value = 1; for (const i of [0, 1, 2, 3]) u.uPad.value[i].w = u.uCastBy.value[i].w = 0; cream.render(down);
         },
       },
       draw(t) {
@@ -44,7 +44,7 @@ export default function make(kit: Kit): Take {
         // The moon stays on the camera's axis, so while we look up it only drifts to the top of the picture: first in the coffee, then a glow under the cream, then over the clouds.
         const lit = mix(1, 1.22, tip * (1 - leave)); cup.uDisc.value.multiplyScalar(lit); cup.uLow.value.multiplyScalar(lit); sky.ball(mix(-89.99, tall ? 9 : 7.6, tip), az, mix(1, tall ? 0.9 : 1, tip)); sky.coffee(0); uAir.uPool.value = 0; light(from);
         const c = Math.cos(pitch * RAD), s = Math.sin(pitch * RAD), r = spin(t)[0] * RAD, y = TOP + high; up.set(Math.sin(r) * -s, c, Math.cos(r) * s); kit.aim([x, y, z + back, x, y + s * 50, z + back - c * 50, (2 * Math.atan(fits / 2)) / RAD], { up, near: 0.5, sway: 1.2 * tip * (1 - ease(t, F[3] + 0.4, OUT - 0.2)), oy: shift });
-        u.uPour.value.set(0, 0, OVER * TAN, ease(t, IN - 0.6, TIP + 0.1)); u.uCream.value = 1 - ease(t, TIP - 0.45, UP - 0.25); u.uUnder.value = ease(t, IN + 0.9, IN + 1.5) * (1 - ease(tip, 0.4, 0.82)); u.uNear.value = 1 - tip * (1 - ramp(t, F[3] + 0.4, OUT)); u.uFoam.value = 0; u.uSplit.value.set(side(tall) / 2, at(1, tall)[1], at(2, tall)[1]);
+        u.uPour.value.set(0, 0, OVER * TAN, ease(t, IN - 0.6, TIP - 0.03)); u.uCream.value = 1 - ease(t, TIP - 0.45, UP - 0.25); u.uUnder.value = ease(t, IN + 0.9, IN + 1.5) * (1 - ease(tip, 0.4, 0.82)); u.uNear.value = 1 - tip * (1 - ramp(t, F[3] + 0.4, OUT)); u.uFoam.value = ease(t, OUT - 0.22, OUT + 0.28); u.uFolds.value = 0; u.uSilk.value = t < UP ? 1 - ramp(t, TIP - 0.02, TIP + 0.85) : ramp(t, F[3] + 0.34, F[3] + 1.14); u.uMilk.value = ease(t, F[3] + 0.62, OUT - 0.03); u.uSplit.value.set(side(tall) / 2, at(1, tall)[1], at(2, tall)[1]);
         words.forEach((f, i) => {
           const [, far, T] = shots[i], [x, z] = at(i, tall), k = Math.min((i % 2 ? 0.3 : 0.27) * T * far, ((tall ? 0.86 : 0.64) * T * far * w) / h / f.width), last = i === 3 ? 1.1 : 0.85;
           f.put(x, TOP - 1.7, z, k, (i ? ease(t, F[i] - 1.25, F[i] - 0.95) : ease(t, TIP, TIP + 0.05)) * (1 - ease(t, F[i] + last, F[i] + last + 0.2))); cream.stand(i, f, i === 1 ? 0.9 * (1 - ease(t, F[2] - 0.2, F[2] + 0.3)) : 0.9, 0.8 * f.show()); // behind us by then, and her foam will be right there
