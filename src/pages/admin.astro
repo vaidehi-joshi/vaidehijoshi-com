@@ -8,14 +8,14 @@ import "../styles/global.css";
 const fresh = Object.values(cuts).map((c, i) => ({ id: c.name, href: `/${c.name}`, number: versions.length + 1 + i, title: c.title, name: "", about: c.about, poster: 3 }));
 const older = versions.map((v) => ({ id: v.id, href: `/variants/${v.id}${v.page}`, title: `Variant ${+v.id}`, name: v.name, about: v.about, poster: v.poster }));
 const kept = [
+  "The way in: one sip, down into her coffee, and the moon in it turns out to be the real one.",
+  "The way out: the sky turns out to be coffee, with her portrait in the foam, and the cup becomes the sun.",
+  "The clouds from One night are back, softer and deeper than before.",
+  "Every figure stands clear of the clouds, whole from top to bottom.",
+  "The water is gone.",
   "The night window opens every film and the sunrise closes it.",
-  "No zoom into the eye, no whirlpool, no floating bits.",
-  "Fewer transitions, and all of them slow and smooth.",
-  "The highlights come first, then who she is, then home.",
-  "Who she is belongs to each film: a star chart, a latte with its receipt, a wiped window, a salon wall, a mural of tiles.",
-  "The gallery is optional. It drifts past on its own and waits when you touch it.",
-  "Ellie is at the window, and “Materials” is now “Skills”.",
-  "The words are the ones Vaidehi picked, from the unmanaged dog to the second sip.",
+  "“It depends” takes the same feeling somewhere else entirely.",
+  "All seventeen earlier versions are still here, and they still play.",
 ];
 ---
 <!doctype html>
@@ -33,7 +33,7 @@ const kept = [
       <section class="fresh" data-group="center">
         <header>
           <h1>All the variants</h1>
-          <p>Five new films, then the twelve versions before them. <span class="point">Point at one to see it move, and click to open it.</span><span class="tap">Tap one to open it.</span></p>
+          <p>Four films in the clouds and one wild card, then the seventeen versions before them. <span class="point">Point at one to see it move, and click to open it.</span><span class="tap">Tap one to open it.</span></p>
         </header>
         {fresh.map((v) => (
           <a class="tile" href={v.href} data-tile>

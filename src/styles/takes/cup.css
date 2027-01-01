@@ -1,4 +1,5 @@
 /* The coffee table every cup film comes home to, and its receipt. */
+.film[data-cup] .open .lede { color: #f3eeff; } .film[data-cup] .open :is(.lede, .hint) { text-shadow: 0 1px 12px rgb(14 6 40 / 0.8), 0 0 36px rgb(14 6 40 / 0.55); }
 .film[data-cup] .fact { text-shadow: 0 1px 18px rgb(12 5 32 / 0.55); }
 /* The receipt. The scene draws the paper, its light and its shadow, and lays these words on it. */
 .film[data-cup]:not([data-flat]) .me { inset: 0; width: auto; display: block; translate: none; }

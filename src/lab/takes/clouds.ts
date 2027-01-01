@@ -118,7 +118,7 @@ void main(){
   if(s>340.){ gl_FragColor=vec4(air(vec3(d.x,min(d.y,-.004),d.z)),1.); return; } s=max(s,0.);
   // Strides as long as the open air allows, then small steps through the skin. Everything gets coarser with distance, so far ridges never flicker.
   float dark=mix(1.-smoothstep(.05,.45,uDawn),1.,uOne*.8), face=max(0.,dot(normalize(d.xz),normalize(B.xz))), sun1=sunward(d); s+=jit*(.4+s*.012);
-  vec3 shadeC=hour(vec3(.020,.015,.080),mix(vec3(.034,.030,.130),vec3(.105,.052,.185),sun1),vec3(.150,.052,.190)), lightC=hour(vec3(.150,.122,.420),mix(vec3(.250,.200,.620),vec3(.860,.390,.460),sun1*sun1),mix(vec3(.58,.25,.36),vec3(1.05,.46,.24),sun1)), rimC=mix(vec3(.80,.72,1.30),vec3(1.10,.56,.26),smoothstep(.25,.9,uDawn)); float road=pow(face,8.)*.45+pow(face,50.)*.55, front=mix(mix(.34,.62,smoothstep(.2,.9,uDawn)),1.,smoothstep(6.,70.,s));
+  vec3 shadeC=hour(vec3(.020,.015,.080),mix(vec3(.034,.030,.130),vec3(.105,.052,.185),sun1),vec3(.150,.052,.190)), lightC=hour(vec3(.150,.122,.420),mix(vec3(.250,.200,.620),vec3(.860,.390,.460),sun1*sun1),mix(vec3(.58,.25,.36),vec3(1.05,.46,.24),sun1)), rimC=mix(vec3(.80,.72,1.30),vec3(1.10,.56,.26),smoothstep(.25,.9,uDawn)); float road=pow(face,8.)*.45+pow(face,50.)*.55, front=mix(mix(mix(.10,.34,uOne),.62,smoothstep(.2,.9,uDawn)),1.,smoothstep(6.,70.,s));
   if(uOne>.5){ float k=aside(d); shadeC=uMid*.62+uZen*.5; lightC=mix(uHor*1.5+uSide*mix(1.,.5,uDawn),uSide*mix(3.,2.1,uDawn),k)+uHi*.05; rimC=uDisc*.75; }
   for(int i=0;i<${steps};i++){
     vec3 p=uEye+d*s; if(p.y<${(TOP - 14).toFixed(2)}||s>340.) break; float l=clamp(log2(s*.02),0.,4.), h=heads(p.xz,l), in1=inside(p,h,l), thick=.5+s*.006, a0=smoothstep(0.,thick*2.,in1), step=max(.28+s*.0065,-in1*.55);
