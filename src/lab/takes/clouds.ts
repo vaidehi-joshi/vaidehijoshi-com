@@ -54,7 +54,8 @@ export const uAir = { ...cup, uT: uSky.uT, uDawn: uSky.uDawn, uN: { value: null 
   /** The sun comes up from behind the clouds. */ uSun: { value: new Vector3(-0.1287, 0.0545, 0.9902) },
   /** The word whose shadow is lying on the clouds: its shape, where it stands (x, z, cos, sin) and its width, height, foot and strength. */
   uText: { value: null as Texture | null }, uPlace: { value: new Vector4(0, 0, 1, 0) }, uCast: { value: new Vector4(1, 1, 0, 0) }, /** How dark the soft pool of shade under that word is, 0 to 1. It sets pale letters off against bright cloud. */ uPool: { value: 0 },
-  /** Small folds on the clouds close to the camera, this many metres deep, for flying low over them. 0: none, and they cost nothing. */ uFine: { value: 0 } };
+  /** Small folds on the clouds close to the camera, this many metres deep, for flying low over them. 0: none, and they cost nothing. */ uFine: { value: 0 },
+  /** What the pointer does to the clouds, see wake.ts. uStir 0: nothing, and it costs nothing. */ uWake: { value: null as Texture | null }, uStir: { value: 0 } };
 /** One sky for everything in the film: night, blue hour, sunrise. The clouds and the letters borrow their colours from it. */
 export const AIR = /* glsl */ `
 
@@ -108,8 +109,12 @@ float shade(vec3 p){
 }
 `;
 
+/** For everything that walks through clouds: `stir()` once per pixel, then look up the cloud at p-carried*s instead of p, and lower it by opened*s. s is how far away p is. */
+export const STIR = /* glsl */ `varying vec2 vS; uniform sampler2D uWake; uniform float uStir; vec3 carried=vec3(0.); float opened=0.;
+void stir(){ if(uStir<.5) return; vec3 w=textureLod(uWake,vS,0.).xyz; float k=2./projectionMatrix[1][1]; w.xy+=(textureLod(uN,vS*vec2(.7*projectionMatrix[1][1]/projectionMatrix[0][0],.7)+w.xy,2.).rg-.5)*.05*w.z; // moving air is never smooth
+  carried=(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*w.x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*w.y)*k; opened=w.z*k*.05; }`;
 /** The clouds themselves: a real volume, walked through ray by ray. Big heads from a flat map, and folds and lumps in all three directions on top. */
-const VOLUME = (steps: number) => /* glsl */ `precision highp sampler3D; varying vec3 vD; uniform vec3 uEye; uniform sampler3D uLump; uniform float uFine; ${AIR}
+const VOLUME = (steps: number) => /* glsl */ `precision highp sampler3D; varying vec3 vD; uniform vec3 uEye; uniform sampler3D uLump; uniform float uFine; uniform mat4 projectionMatrix; ${AIR} ${STIR}
 vec2 drift2(vec2 p){ return p+uT*vec2(.10,.05); }
 /** How high the heads reach over this spot. */
 float heads(vec2 p, float l){ float far=length(p-uSwell.xy), ring=(far-uSwell.z)/10.; p=drift2(p); float w=textureLod(uN,p*.0036,max(0.,l-2.)).g, a=textureLod(uN,p*.006+.37,max(0.,l-1.)+1.).r, v=1.-clamp(w*.55+a*.85,0.,1.); v*=1.-uSwell.w*exp(-ring*ring); return ${TOP.toFixed(2)}-.5-v*22.; }
@@ -118,16 +123,16 @@ float inside(vec3 p, float h, float l){ vec3 q=p; q.xz=drift2(p.xz); q.y+=uT*.02
 void main(){
   vec3 d=normalize(vD); if(d.y>-.0015){ gl_FragColor=vec4(haze(d),1.); return; }
   float high=${(TOP + 0.6).toFixed(2)}, s=(uEye.y-high)/-d.y, jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), left=1., seen=0.; vec3 sum=vec3(0.), B=uOne<.5&&uDawn>.5?SUN:MOON, L=normalize(vec3(B.x,max(B.y,.0)+.2,B.z)); // whichever of the two is up
-  if(s>340.){ gl_FragColor=vec4(air(vec3(d.x,min(d.y,-.004),d.z)),1.); return; } s=max(s,0.);
+  if(s>340.){ gl_FragColor=vec4(air(vec3(d.x,min(d.y,-.004),d.z)),1.); return; } s=max(s,0.); stir();
   // Strides as long as the open air allows, then small steps through the skin. Everything gets coarser with distance, so far ridges never flicker.
   float dark=mix(1.-smoothstep(.05,.45,uDawn),1.,uOne*.8), face=max(0.,dot(normalize(d.xz),normalize(B.xz))), sun1=sunward(d); s+=jit*(.4+s*.012);
   vec3 shadeC=hour(vec3(.020,.015,.080),mix(vec3(.034,.030,.130),vec3(.105,.052,.185),sun1),vec3(.150,.052,.190)), lightC=hour(vec3(.150,.122,.420),mix(vec3(.250,.200,.620),vec3(.860,.390,.460),sun1*sun1),mix(vec3(.58,.25,.36),vec3(1.05,.46,.24),sun1)), rimC=mix(vec3(.80,.72,1.30),vec3(1.10,.56,.26),smoothstep(.25,.9,uDawn)); float road=pow(face,8.)*.45+pow(face,50.)*.55, front=mix(mix(mix(.10,.34,uOne),.62,smoothstep(.2,.9,uDawn)),1.,smoothstep(6.,70.,s));
   if(uOne>.5){ float k=aside(d); shadeC=uMid*.62+uZen*.5; lightC=mix(uHor*1.5+uSide*mix(1.,.5,uDawn),uSide*mix(3.,2.1,uDawn),k)+uHi*.05; rimC=uDisc*.75; }
   for(int i=0;i<${steps};i++){
-    vec3 p=uEye+d*s; if(p.y<${(TOP - 14).toFixed(2)}||s>340.) break; float l=clamp(log2(s*.02),0.,4.), h=heads(p.xz,l), in1=inside(p,h,l), thick=.5+s*.006, a0=smoothstep(0.,thick*2.,in1), step=max(.28+s*.0065,-in1*.55);
+    vec3 p=uEye+d*s; if(p.y<${(TOP - 14).toFixed(2)}||s>340.) break; vec3 q=p-carried*s; float l=clamp(log2(s*.02),0.,4.), h=heads(q.xz,l)-opened*s, in1=inside(q,h,l), thick=.5+s*.006, a0=smoothstep(0.,thick*2.,in1), step=max(.28+s*.0065,-in1*.55);
     if(a0>0.){
       // Light comes in from the moon's side and from above; folds stay dark, thin edges light up when the moon is behind them.
-      float to=inside(p+L*4.,heads(p.xz+L.xz*4.,l),l), open=exp(-max(0.,to)*.7), sky=clamp(1.+(p.y-h)*.16,0.,1.), a=1.-exp(-a0*step*.9), lit=(1.-shade(p)*dark);
+      float to=inside(q+L*4.,heads(q.xz+L.xz*4.,l)-opened*s,l), open=exp(-max(0.,to)*.7), sky=clamp(1.+(p.y-h)*.16,0.,1.), a=1.-exp(-a0*step*.9), lit=(1.-shade(p)*dark);
       vec3 c=mix(shadeC,lightC,clamp(open*.58*mix(.22,1.,lit)+sky*sky*.06,0.,1.)); c+=rimC*road*open*open*.9*lit*(1.-a0*.7);
       if(uPool>0.){ vec2 o=p.xz-uPlace.xy; o=vec2(dot(o,uPlace.zw),dot(o,vec2(-uPlace.w,uPlace.z))-uCast.y*.35)/vec2(uCast.x*.60,uCast.y*1.3); c*=1.-uPool*exp(-dot(o,o)*1.3); } c=mix(c*mix(front,1.,smoothstep(10.,70.,s)),haze(d),1.-exp(-max(0.,s-20.)*.0058)); sum+=c*a*left; seen+=s*a*left; left*=1.-a; if(left<.02) break; }
     s+=step; }
@@ -140,7 +145,7 @@ export function makeAir(kit: Kit) {
     vertexShader: `varying vec3 vD; void main(){ vD=(modelMatrix*vec4(position,0.)).xyz; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(vD,1.); gl_Position=p.xyww; }`,
     fragmentShader: `varying vec3 vD; ${AIR} void main(){ vec3 d=normalize(vD), c=vec3(0.); if(uCup<1.) c=air(d); if(uCup>0.) c=mix(c,inCup(d),uCup); gl_FragColor=vec4(c,1.);${TAIL}}` })); dome.frustumCulled = false; dome.renderOrder = 5;
   // Clouds are soft, so half the pixels are plenty. They are drawn on their own first, then laid over a flat sheet that sits where the cloud tops are.
-  const half = kit.target(0.5), view = { uInv: { value: new Matrix4() }, uCam: { value: new Matrix4() }, uEye: { value: new Vector3() }, uLump }, ray = new Scene(), quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { ...uAir, ...view }, depthTest: false, depthWrite: false, vertexShader: `uniform mat4 uInv,uCam; varying vec3 vD; void main(){ vec4 v=uInv*vec4(position.xy,1.,1.); vD=(uCam*vec4(v.xyz/v.w,0.)).xyz; gl_Position=vec4(position.xy,1.,1.); }`, fragmentShader: VOLUME(kit.phone ? 48 : 80) })); quad.frustumCulled = false; ray.add(quad);
+  const half = kit.target(0.5), view = { uInv: { value: new Matrix4() }, uCam: { value: new Matrix4() }, uEye: { value: new Vector3() }, uLump }, ray = new Scene(), quad = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { ...uAir, ...view }, depthTest: false, depthWrite: false, vertexShader: `uniform mat4 uInv,uCam; varying vec3 vD; varying vec2 vS; void main(){ vS=position.xy*.5+.5; vec4 v=uInv*vec4(position.xy,1.,1.); vD=(uCam*vec4(v.xyz/v.w,0.)).xyz; gl_Position=vec4(position.xy,1.,1.); }`, fragmentShader: VOLUME(kit.phone ? 48 : 80) })); quad.frustumCulled = false; ray.add(quad);
   const sheet = new Mesh(new PlaneGeometry(760, 760).rotateX(-Math.PI / 2), new ShaderMaterial({ uniforms: { tClouds: { value: half.texture }, uRes: { value: kit.size.px as Vector2 } }, vertexShader: `void main(){ vec4 w=modelMatrix*vec4(position,1.); gl_Position=projectionMatrix*viewMatrix*w; }`, fragmentShader: `uniform sampler2D tClouds; uniform vec2 uRes; void main(){ vec2 p=gl_FragCoord.xy, e=vec2(1.2,-1.2); vec3 c=vec3(0.); c+=texture2D(tClouds,(p+e.xx)/uRes).rgb; c+=texture2D(tClouds,(p+e.xy)/uRes).rgb; c+=texture2D(tClouds,(p+e.yx)/uRes).rgb; c+=texture2D(tClouds,(p+e.yy)/uRes).rgb; gl_FragColor=vec4(c*.25,1.); }` })); sheet.position.y = TOP; sheet.renderOrder = 4; sheet.frustumCulled = false;
   /** The same sky and clouds without the house, for everything that happens between the two cups. */
   const scene = new Scene(), floors: Mesh[] = [sheet]; for (const m of [sheet, dome]) { const copy = new Mesh(m.geometry, m.material); copy.position.copy(m.position); copy.renderOrder = m.renderOrder; copy.frustumCulled = false; scene.add(copy); if (m === sheet) floors.push(copy); }

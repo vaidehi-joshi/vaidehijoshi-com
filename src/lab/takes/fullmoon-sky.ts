@@ -1,6 +1,6 @@
 import { BackSide, Color, CustomBlending, HalfFloatType, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NoBlending, OneFactor, OneMinusSrcAlphaFactor, type PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SphereGeometry, type Texture, Vector2, Vector3, Vector4, WebGLRenderTarget } from "three";
 import { NOISE } from "../film/sky";
-import { AIR, TAIL, uAir, uLump } from "./clouds";
+import { AIR, STIR, TAIL, uAir, uLump } from "./clouds";
 import type { Kit } from "./kit";
 import { word } from "./letters";
 
@@ -18,8 +18,9 @@ export const uRow = {
   /** Half the width of the picture at the figures, the x of its middle, and how many times bigger than in the coffee the ball is. */ uView: { value: new Vector4(20, 0, 0, 0) },
   /** The moon's face, painted once, see FACE. */ tFace: { value: null as Texture | null },
   /** The circle of light the sun leaves behind, like the rim of a cup: how big (as the ball is measured), and how bright. */ uRim: { value: new Vector2(1, 0) },
+  /** 1: the sky is the wide open one from clouds.ts instead of the close-up one. */ uWideSky: { value: 0 },
 };
-const COMMON = /* glsl */ `${AIR} uniform vec4 uView; uniform sampler2D tFace;
+const COMMON = /* glsl */ `${AIR} uniform vec4 uView; uniform sampler2D tFace; uniform float uWideSky;
 vec3 dusk(vec3 a, vec3 b, vec3 c, vec3 d){ return mix(mix(mix(a,b,smoothstep(0.,.27,uDawn)),c,smoothstep(.24,.57,uDawn)),d,smoothstep(.5,1.,uDawn)); }
 /** Seen this close, the ball has its own colours. */
 vec3 discHi(){ return ${hours("#e9e5f8", "#f6e5c8", "#ffa764", "#ffd984")}; }
@@ -27,7 +28,7 @@ vec3 discLo(){ return ${hours("#cec7ef", "#efc59c", "#e2502f", "#f58a3a")}; }
 /** How close to the ball, measured on the picture: 1 at its edge and inside, fading out over a picture's height or so. */
 float near1(vec2 q, float fall){ return exp(-max(length(q)-1.,0.)*uView.z*fall); }
 /** Mist, lit by the ball behind it: bright under the ball, deep out at the sides. */
-vec3 mist(vec3 d){ vec2 q=onBall(d)/uMoon.w; float k=exp(-q.x*q.x*1.1); return mix(${hours("#1f1862", "#2f1a60", "#4a1850", "#64284f")},${hours("#6a5fc4", "#8a66b4", "#c45c44", "#ea9a50")},k); }
+vec3 mist(vec3 d){ vec2 q=onBall(d)/uMoon.w; float k=exp(-q.x*q.x*1.1); vec3 c=mix(${hours("#1f1862", "#2f1a60", "#4a1850", "#64284f")},${hours("#6a5fc4", "#8a66b4", "#c45c44", "#ea9a50")},k); return uWideSky>0.?mix(c,haze(d),uWideSky):c; }
 vec3 heavens(vec3 d){
   vec2 q=onBall(d)/uMoon.w; float m=length(q), h=max(d.y,0.), g=near1(q,.75);
   vec3 c=mix(${hours("#0c0a30", "#150b36", "#1c0a36", "#2a0f46")},${ink("#06051c")},smoothstep(.15,.85,h)); c=mix(c,${hours("#40369c", "#593488", "#832a55", "#a8463c")},g*.85); c=mix(c,${hours("#8b82e0", "#d0a3bc", "#ff7f52", "#ffb25c")},near1(q,5.)*.34);
@@ -48,7 +49,7 @@ void main(){ vec2 q=vQ; float r=min(length(q),.999), n=fbm(vec2(q.x,-q.y)*2.75+3
   gl_FragColor=vec4(clamp(land+young*.5*(1.-land)+ray*.30*(1.-land),0.,1.),.5+(small*mix(.75,1.,land)+fine*.55+finer*.6+young*.15+ray*.08)*.46,smoothstep(.3,.72,n),1.); }`;
 
 /** The clouds, walked through ray by ray like the ones in clouds.ts, but in ranks: first the long bank in front of the figures, or the four behind them. Each is dark at its crest with a lit edge, and sinks into bright mist, so the next one stands off against it. Premultiplied, to be laid over the picture. */
-const BANKS = (near: boolean, steps: number) => /* glsl */ `precision highp sampler3D; varying vec3 vD; uniform vec3 uEye; uniform sampler3D uLump; uniform sampler2D tNear; uniform vec2 uRes; uniform vec4 uRank[4],uNear; ${COMMON}
+const BANKS = (near: boolean, steps: number) => /* glsl */ `precision highp sampler3D; varying vec3 vD; uniform vec3 uEye; uniform sampler3D uLump; uniform sampler2D tNear; uniform vec2 uRes; uniform vec4 uRank[4],uNear; uniform mat4 projectionMatrix; ${COMMON} ${STIR}
 /** Every bank moves on its own, very slowly. */
 vec2 drift(vec2 p, float id){ return p+vec2(uT*(.16+.05*id)+id*57.,id*31.); }
 /** How high the cloud stands over this spot. g: how coarse. */
@@ -60,14 +61,16 @@ float under(float roof, float over){ return roof-log(1.+exp(-over*.7))/.7; }
 /** Clouds rise towards both sides of the picture and leave the middle free. */
 float aisle(float x){ return smoothstep(.45,1.15,abs(x-uView.y)/uView.x); }
 void main(){
-  vec3 d=normalize(vD), L=normalize(vec3(MOON.x,max(MOON.y,0.)+.28,MOON.z)), M=mist(d); vec4 sum=vec4(0.); float left=1., jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  vec3 d=normalize(vD), L=normalize(vec3(MOON.x,max(MOON.y,0.)+.28,MOON.z)), M=mist(d); vec4 sum=vec4(0.); stir(); float left=1., jit=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   vec3 shadeC=${hours("#110c38", "#1e0d3c", "#230a35", "#2e0f3a")}, lightC=${hours("#4a40a4", "#6a4090", "#9a3850", "#b55c36")}, rimC=${hours("#c9c2f6", "#f0d0bc", "#ffa468", "#ffd080")}; vec2 qb=onBall(d)/uMoon.w; float road=exp(-qb.x*qb.x*.9);
 ${near ? /* glsl */ `
   float s=(uEye.z-uNear.y)/-d.z, e=(uEye.z-uNear.x)/-d.z; // from our end to the crest
   if(uEye.y+d.y*e>uNear.z*70.+5.){ gl_FragColor=vec4(0.); return; } s=max(s,0.); s+=jit*.9;
   for(int i=0;i<${steps};i++){
-    if(s>e+9.||left<.02) break; vec3 p=uEye+d*s, q=p; q.xz=drift(p.xz,0.); float k=clamp((e-s)/(e-max((uEye.z-uNear.y)/-d.z,0.)),0.,1.), back=max(0.,s-e), big, side=aisle(p.x), roof=uNear.z*(uEye.z-p.z)+side*2.2-1.2-back*back*.06, h=under(roof,1.5+heads(q.xz,1.,0.)-k*uNear.w), in1=min(inside(q,h,1.,0.,big),roof+.6-p.y+(big-.75)*3.6), a0=smoothstep(0.,1.3,in1), st=max(.55+s*.004,-in1*.55);
-    if(a0>0.){ float b2; vec3 q2=q+L*3.; float to=inside(q2,under(roof,1.5+heads(q2.xz,1.,0.)-k*uNear.w),1.,0.,b2), open=exp(-max(0.,to)*.62), a=1.-exp(-a0*st*1.3), sky=clamp(1.+(p.y-h)*.2,0.,1.);
+    if(s>e+9.||left<.02) break; vec3 p=uEye+d*s, q=p-carried*s; q.xz=drift(q.xz,0.); float k=clamp((e-s)/(e-max((uEye.z-uNear.y)/-d.z,0.)),0.,1.), back=max(0.,s-e), big, side=aisle(p.x), roof=uNear.z*(uEye.z-p.z)+side*2.2-1.2-back*back*.06, h=under(roof,1.5+heads(q.xz,1.,0.)-k*uNear.w)-opened*s, in1=min(inside(q,h,1.,0.,big),roof+.6-p.y+(big-.75)*3.6);
+    if(uWideSky>0.) in1=mix(in1,max(in1,roof-.2-k*uNear.w-p.y+(big-.5)*3.6),uWideSky); // from further back you look down into the folds, so there they are only so deep: no holes
+    float a0=smoothstep(0.,1.3,in1), st=max(.55+s*.004,-in1*.55);
+    if(a0>0.){ float b2; vec3 q2=q+L*3.; float to=inside(q2,under(roof,1.5+heads(q2.xz,1.,0.)-k*uNear.w)-opened*s,1.,0.,b2), open=exp(-max(0.,to)*.62), a=1.-exp(-a0*st*1.3), sky=clamp(1.+(p.y-h)*.2,0.,1.);
       float far=1.-smoothstep(0.,.62,k); vec3 c=mix(shadeC*(.65+.7*big),lightC,clamp(open*(.08+.3*far)+sky*.08*big,0.,1.)); c=mix(c,rimC,road*open*open*(1.-a0*.6)*(.06+.5*far)); c=mix(c,M,.15*far*far);
       sum.rgb+=c*a*left; left*=1.-a; }
     s+=st; }
@@ -75,8 +78,8 @@ ${near ? /* glsl */ `
   if(texture2D(tNear,gl_FragCoord.xy/uRes).a>.985){ gl_FragColor=vec4(0.); return; }
   for(int r=0;r<4;r++){ vec4 R=uRank[r]; float id=float(r)+1., g=R.z, T=9.*g, e=(uEye.z-R.x+T)/-d.z, s=(uEye.z-R.x-T)/-d.z; if(left<.02) break; if(uEye.y+d.y*s>R.y+6.*g) continue; s+=jit*1.2*g; float deep=1.-exp(-(uEye.z-R.x-100.)*.0042);
     for(int i=0;i<${steps};i++){
-      if(s>e||left<.02) break; vec3 p=uEye+d*s, q=p; q.xz=drift(p.xz,id+R.w); float z=(p.z-R.x)/T, big, nest=aisle(mix(uView.y,p.x,110./s))*2.4*g, h=R.y+heads(q.xz,g,0.)+nest-z*z*5.*g, in1=inside(q,h,g,0.,big), a0=smoothstep(0.,1.3*g,in1), st=max(1.3*g,-in1*.6);
-      if(a0>0.){ float b2; vec3 q2=q+L*3.*g; float to=inside(q2,R.y+heads(q2.xz,g,0.)+nest-z*z*5.*g,g,0.,b2)/g, open=exp(-max(0.,to)*.62), a=1.-exp(-a0*st*1.3/g), sink=1.-exp(-max(0.,R.y+nest-1.5*g-p.y)*.3/g);
+      if(s>e||left<.02) break; vec3 p=uEye+d*s, q=p-carried*s; q.xz=drift(q.xz,id+R.w); float z=(p.z-R.x)/T, big, nest=aisle(mix(uView.y,p.x,110./s))*2.4*g, h=R.y+heads(q.xz,g,0.)+nest-z*z*5.*g-opened*s, in1=inside(q,h,g,0.,big), a0=smoothstep(0.,1.3*g,in1), st=max(1.3*g,-in1*.6);
+      if(a0>0.){ float b2; vec3 q2=q+L*3.*g; float to=inside(q2,R.y+heads(q2.xz,g,0.)+nest-z*z*5.*g-opened*s,g,0.,b2)/g, open=exp(-max(0.,to)*.62), a=1.-exp(-a0*st*1.3/g), sink=1.-exp(-max(0.,R.y+nest-1.5*g-p.y)*.3/g);
         vec3 c=mix(shadeC*(.6+.8*big),lightC,clamp(open*.35+.12*big,0.,1.)); c=mix(c,rimC,road*open*open*(1.-a0*.6)); c=mix(c,M,1.-(1.-deep)*(1.-sink*.85)); sum.rgb+=c*a*left; left*=1.-a; }
       s+=st; } }
   if(left<.03) left=0.; sum.a=1.-left; gl_FragColor=sum; }`}`;
@@ -84,7 +87,7 @@ ${near ? /* glsl */ `
 /** Sky and ball, and on the way out the circle the sun leaves behind, lit from the left like the cup on her table. */
 const DOME = /* glsl */ `varying vec3 vD; uniform vec2 uRim; ${COMMON} void main(){ vec3 d=normalize(vD), c=vec3(0.);
   // While the sky is turning into coffee, or back, the same ripple runs through both, so there is only ever one ball.
-  if(uCup<1.){ vec3 e=d; if(uCup>0.){ vec2 q=onBall(d), s=slope(vec2(q.x,-q.y)*4.,4.,.16)*2.; e=normalize(d/dot(d,-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]))-vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*s.x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*s.y); } c=heavens(e); }
+  if(uCup<1.){ vec3 e=d; if(uCup>0.){ vec2 q=onBall(d), s=slope(vec2(q.x,-q.y)*4.,4.,.16)*2.*(1.-uWideSky); e=normalize(d/dot(d,-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]))-vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*s.x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*s.y); } c=uWideSky<1.?heavens(e):air(d); if(uWideSky>0.&&uWideSky<1.) c=mix(c,air(d),uWideSky); }
   if(uCup>0.) c=mix(c,inCup(d),uCup);
   if(uRim.y>0.){ vec2 q=onBall(d)/uRim.x; float m=length(q)-1., lit=pow(.5+.5*dot(normalize(q+1e-5),vec2(-.86,.51)),1.7); c=mix(c,${ink("#f7cfa0")},(smoothstep(-.085,-.012,m)*smoothstep(.016,-.006,m)*(.05+.62*lit)+smoothstep(.10,.0,abs(m+.01))*.05)*uRim.y); }
   gl_FragColor=vec4(c,1.);${TAIL}}`;
@@ -99,7 +102,7 @@ const DARK = /* glsl */ `varying vec3 vN,vW; uniform float uFoot,uTall,uTurn; ${
 /** The whole picture between the two cups. `render` has to run before it is shown. */
 export function makeRow(kit: Kit) {
   const scene = new Scene(), uniforms = { ...uAir, ...uRow }, back = kit.target(0.5), front = kit.target(0.5), view = { uInv: { value: new Matrix4() }, uCam: { value: new Matrix4() }, uEye: { value: new Vector3() }, uLump, tNear: { value: front.texture }, uRes: { value: kit.size.px.clone() } };
-  const RAY = `uniform mat4 uInv,uCam; varying vec3 vD; void main(){ vec4 v=uInv*vec4(position.xy,1.,1.); vD=(uCam*vec4(v.xyz/v.w,0.)).xyz; gl_Position=vec4(position.xy,1.,1.); }`;
+  const RAY = `uniform mat4 uInv,uCam; varying vec3 vD; varying vec2 vS; void main(){ vS=position.xy*.5+.5; vec4 v=uInv*vec4(position.xy,1.,1.); vD=(uCam*vec4(v.xyz/v.w,0.)).xyz; gl_Position=vec4(position.xy,1.,1.); }`;
   const march = (near: boolean) => { const s = new Scene(), m = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { ...uniforms, ...view }, blending: NoBlending, depthTest: false, depthWrite: false, vertexShader: RAY, fragmentShader: BANKS(near, near ? (kit.phone ? 26 : 34) : kit.phone ? 8 : 11) })); m.frustumCulled = false; s.add(m); return s; }, one = march(true), two = march(false);
   /** Lays what was drawn at half size over the picture. Four taps smooth out the grain of the ray steps. */
   const sheet = (t: typeof back, order: number) => { const m = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { t: { value: t.texture }, uRes: { value: kit.size.px } }, transparent: true, depthTest: false, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, vertexShader: `void main(){ gl_Position=vec4(position.xy,0.,1.); }`, fragmentShader: `uniform sampler2D t; uniform vec2 uRes; void main(){ vec2 p=gl_FragCoord.xy, e=vec2(1.2,-1.2); vec4 c=texture2D(t,(p+e.xx)/uRes)+texture2D(t,(p+e.xy)/uRes)+texture2D(t,(p+e.yx)/uRes)+texture2D(t,(p+e.yy)/uRes); gl_FragColor=c*.25; }` })); m.frustumCulled = false; m.renderOrder = order; scene.add(m); return m; };

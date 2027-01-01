@@ -5,9 +5,11 @@ import "@fontsource-variable/hanken-grotesk/wght.css";
 import versions from "../../scripts/versions.json";
 import { cuts } from "../lab/takes/cuts";
 import "../styles/global.css";
-const fresh = Object.values(cuts).map((c, i) => ({ id: c.name, href: `/${c.name}`, number: versions.length + 1 + i, title: c.title, name: "", about: c.about, poster: 3 }));
+const fresh = Object.values(cuts).map((c, i) => ({ id: c.name, href: `/${c.name}`, number: versions.length + 1 + i, title: c.title, name: "", about: c.about, poster: 3 })).sort((a, b) => +(b.id === "second") - +(a.id === "second")); // the newest one first
 const older = versions.map((v) => ({ id: v.id, href: `/variants/${v.id}${v.page}`, title: `Variant ${+v.id}`, name: v.name, about: v.about, poster: v.poster }));
 const kept = [
+  "Second sip is Full moon up to the last number, and Above the clouds from there on.",
+  "The clouds in Second sip move when you touch them.",
   "The way in: one sip, down into her coffee, and the moon in it turns out to be the real one.",
   "The way out: the sky turns out to be coffee, with her portrait in the foam, and the cup becomes the sun.",
   "The clouds from One night are back, softer and deeper than before.",
@@ -33,7 +35,7 @@ const kept = [
       <section class="fresh" data-group="center">
         <header>
           <h1>All the variants</h1>
-          <p>Four films in the clouds and one wild card, then the seventeen versions before them. <span class="point">Point at one to see it move, and click to open it.</span><span class="tap">Tap one to open it.</span></p>
+          <p>The newest one first, then the five it came from, then the seventeen versions before those. <span class="point">Point at one to see it move, and click to open it.</span><span class="tap">Tap one to open it.</span></p>
         </header>
         {fresh.map((v) => (
           <a class="tile" href={v.href} data-tile>

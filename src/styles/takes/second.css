@@ -1,0 +1,10 @@
+/* Second sip. The clouds can be stirred, so a pale one may end up behind the words: keep it a little darker there. */
+.film[data-take="second"] .open::before { content: ""; position: absolute; z-index: -1; inset: -30% -35% -60% -30%; background: radial-gradient(closest-side, rgb(30 16 84 / 0.62), rgb(30 16 84 / 0.4) 45%, transparent); }
+.film[data-take="second"][data-flat] .open::before { content: none; }
+.film[data-take="second"] .fact p { white-space: pre-line; }
+/* The words lie in the shade of the nearest bank. */
+.film[data-take="second"] .fact { bottom: 8.5vh; text-shadow: 0 1px 16px rgb(12 5 36 / 0.6); }
+.film[data-take="second"] .cap.fact p { color: #f3ecff; }
+/* The ball reaches the top of the picture. On a wide screen the menu stands beside it, on dark sky. */
+@media (min-aspect-ratio: 3/2) { .film[data-take="second"] .top::before { display: none; } }
+@media (max-aspect-ratio: 9/10) { .film[data-take="second"] .fact { bottom: 11vh; } }

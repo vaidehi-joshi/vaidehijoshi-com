@@ -64,7 +64,7 @@ export function makeRoom(phone: boolean) {
   // Back of the room
   for (let r = 0; r < 3; r++) { const y = 1.0 + r * 0.36; B(1.5, 0.028, 0.2, wood, -0.2, y, BACK + 0.14); let x = -0.9; while (x < 0.45) { const w = 0.028 + rnd() * 0.035, h = 0.17 + rnd() * 0.11; if (rnd() > 0.13) B(w, h, 0.14, std(bk[Math.floor(rnd() * 6)], 0.8), x + w / 2, y + 0.014 + h / 2, BACK + 0.14); else x += 0.06; x += w + 0.004; } }
   const poster = document.createElement("canvas"); poster.width = 400; poster.height = 560; { const x = poster.getContext("2d")!; x.scale(2, 2); x.fillStyle = "#f3dcc0"; x.fillRect(0, 0, 200, 280); x.fillStyle = "#ff8a4a"; x.beginPath(); x.arc(100, 104, 56, 0, 7); x.fill(); x.fillStyle = "#f3dcc0"; for (let i = 0; i < 5; i++) x.fillRect(38, 108 + i * 11, 124, 2 + i * 1.3); x.fillStyle = "#2a1a4a"; x.font = "800 27px 'Archivo Variable', sans-serif"; x.textAlign = "center"; x.fillText("It depends.", 100, 226); }
-  const pt = new CanvasTexture(poster); pt.colorSpace = SRGBColorSpace; add(new Mesh(new PlaneGeometry(0.42, 0.59), std("#fff", 0.9, { map: pt })), 0.83, 1.5, BACK + 0.03);
+  const pt = new CanvasTexture(poster); pt.colorSpace = SRGBColorSpace; const print = std("#fff", 0.9, { map: pt }); add(new Mesh(new PlaneGeometry(0.42, 0.59), print), 0.83, 1.5, BACK + 0.03);
   const chair = std("#6e4fd0", 0.8); const seat = new Mesh(sculpt((x, y, z) => box(x, y, z, [0, 0.8, 0], [0.23, 0.17, 0.035], 0.035), [-0.26, 0.6, -0.06], [0.26, 1, 0.06], 0.014), chair); seat.castShadow = true; add(seat, 0, -0.04, -1.04); B(0.42, 0.07, 0.4, chair, 0, 0.6, -0.85); B(0.05, 0.3, 0.05, dark, 0, 0.45, -0.85);
 
   // Fairy lights: inside along the ceiling, outside under the eaves
@@ -82,7 +82,7 @@ export function makeRoom(phone: boolean) {
   const lampShade = shade.material as MeshStandardMaterial; const lampGlow = glow("#ff9a4a", 1.1, 0.33, -0.66, 1.2, -0.36), hall = glow("#ff9a4a", 0.9, 0.35, 0, 2.36, 0.05);
   const puffs: Sprite[] = []; for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, r = 1.5 + rnd() * 2.6, m = new Sprite(new SpriteMaterial({ map: tex, color: i % 3 ? "#5a45a8" : "#8d78e0", opacity: 0.2, transparent: true, depthWrite: false })); m.scale.set(1.6 + rnd() * 1.6, 0.8 + rnd() * 0.6, 1); add(m, Math.cos(a) * r, -0.62 - rnd() * 0.6, -1.25 + Math.sin(a) * r * 0.75); puffs.push(m); }
   const lampLight = new PointLight("#ffab5e", 1.25, 5, 1.5); add(lampLight, -0.6, 1.3, -0.42); const back = new PointLight("#ff9350", 1.5, 3.2, 1.8); add(back, 0.2, 1.85, -2.0); const screen = new PointLight("#8f7bff", 0.12, 1.4, 2); add(screen, 0.28, 0.95, -0.55);
-  return { root, ellie, puffs, lamps: [lampLight, back, screen], sprites: [lampGlow, hall], lampShade };
+  return { root, ellie, puffs, lamps: [lampLight, back, screen], sprites: [lampGlow, hall], lampShade, /** The poster on her wall. */ print };
 }
 
 /** Points on a surface, for dust in the lamplight. */
