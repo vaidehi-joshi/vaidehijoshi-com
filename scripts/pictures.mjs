@@ -21,7 +21,7 @@ try {
     await send("Runtime.evaluate", { expression: `document.head?.insertAdjacentHTML("beforeend", ${JSON.stringify(`<style>${css}</style>`)})` }); await sleep(400);
     return Buffer.from((await send("Page.captureScreenshot", { format, ...(format !== "png" && { quality: format === "webp" ? 80 : 88 }) })).data, "base64");
   };
-  await send("Page.enable"); const quiet = ".film .top, .film .hint { display: none !important }", alone = ".film .top, .film .cap { display: none !important }"; // she blinks at 3 and 7.3 seconds
+  await send("Page.enable"); const quiet = ".film .top, .film .hint, .film .corner { display: none !important }", alone = ".film .top, .film .cap { display: none !important }"; // she blinks at 3 and 7.3 seconds
   save("src/assets/first/wide.webp", await shoot(base, 2000, 900, alone, 5000, "webp"));
   save("src/assets/first/tall.webp", await shoot(base, 700, 1000, alone, 5000, "webp"));
   save("public/social-image.jpg", await shoot(base, 1200, 630, `${quiet} .film .open { bottom: 3.5rem !important; width: 36rem !important } .film h1 { font-size: 6.5rem !important } .film .cap .lede { font-size: 1.6rem !important; line-height: 1.4 !important; max-width: 27rem !important; margin-top: 1.5rem !important }`, 5000, "jpeg"));

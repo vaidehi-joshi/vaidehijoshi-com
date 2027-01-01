@@ -17,27 +17,29 @@ import "../styles/receipt.css";
     <div class="stage">
       <picture class="first"><source media="(max-aspect-ratio: 9/10)" srcset={tall.src} /><img src={wide.src} alt="Night. Vaidehi at her window with a cup of coffee, her dog Ellie beside her, the moon behind the roof." fetchpriority="high" /></picture>
       <div class="host" data-host></div><div class="veil" data-veil></div>
-      <nav class="top" aria-label="Main"><a href="#top" data-go>Vaidehi Joshi</a><span><button type="button" data-gallery>Gallery</button><button type="button" data-list>Read as a list</button><a href={site.resume}>Resume</a></span></nav>
+      <nav class="top" aria-label="Main"><a href="#top" data-go="top">Vaidehi Joshi</a><span><button type="button" data-gallery>Gallery</button><button type="button" data-list>Read as a list</button><a href={site.resume}>Resume</a></span></nav>
       <section class="cap open" data-at="-1,0.75">
         <h1><span>Vaidehi</span> <span>Joshi</span></h1>
         <p class="lede">I teach AI agents to work as a team. My dog remains unmanaged.</p>
         <p class="hint" aria-hidden="true">Scroll to come in</p>
       </section>
+      <p class="cap corner skipper" data-at="-1,0.75"><a href="#hello" data-go="end" aria-label="Skip the fun: get in touch" title="Skip to the end and get in touch">Skip the fun<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2.5v11M3.5 9 8 13.5 12.5 9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></a></p>
       <p class="cap line left" data-at="1.0,1.95">I'm just a girl, standing in front of a bug,</p>
       <p class="cap line right" data-at="2.1,3.0">pretending she knows what went wrong.</p>
       {highlights.map((h, i) => <section class="cap fact" data-at={`${cut.facts[i] - cut.hold},${cut.facts[i] + cut.hold}`}><h2><span class="big">{h.big} </span>{h.head}</h2><p>{h.body}</p></section>)}
       <Receipt at={`${cut.me[0] - 0.45},${cut.me[1]}`} />
-      <section class="cap end" data-at={`${cut.end - 0.55},999`}>
+      <section class="cap end" id="hello" data-at={`${cut.end - 0.55},999`}>
         <h2>And that was one sip.</h2>
         <p>Time for a second sip?</p>
         <p class="links"><a class="main" href={`mailto:${site.email}`}>Email me</a><a href={site.resume}>Resume</a><a href={site.github}>GitHub</a><a href={site.linkedin}>LinkedIn</a></p>
       </section>
-      <p class="cap refill" data-at={`${cut.end - 0.55},999`}><a href="#top" data-go aria-label="Refill: back to the top" title="Back to the top">Refill<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 13.5v-11M3.5 7 8 2.5 12.5 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></a></p>
+      <p class="cap corner" data-at={`${cut.end - 0.55},999`}><a href="#top" data-go="top" aria-label="Refill: back to the top" title="Back to the top">Refill<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 13.5v-11M3.5 7 8 2.5 12.5 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg></a></p>
     </div>
   </main>
   <Works />
 </Base>
 <script>
+  import type { Player } from "../film/kit";
   import { cut } from "../film/timing";
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!, root = $("[data-film]"), host = $("[data-host]"), veil = $("[data-veil]");
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches, caps = [...root.querySelectorAll<HTMLElement>("[data-at]")].map((el) => ({ el, at: el.dataset.at!.split(",").map(Number), on: -1 }));
@@ -49,12 +51,17 @@ import "../styles/receipt.css";
     }
     veil.style.opacity = String(far);
   };
+  let film: Player | undefined;
+  // To either end: fade over, don't race through the whole film. Then the keyboard is there too, once the words are.
+  for (const a of root.querySelectorAll<HTMLElement>("[data-go]")) a.addEventListener("click", (e) => {
+    if (root.dataset.flat !== undefined) return; e.preventDefault(); const end = a.dataset.go === "end"; film?.leap(); scrollTo({ top: end ? range() : 0, behavior: "instant" }); setTimeout(() => $(end ? ".end .main" : "[data-go]").focus({ preventScroll: true }), end ? 900 : 0);
+  });
   const start = async () => {
     try {
       const [{ play }, { default: make }] = await Promise.all([import("../film/kit"), import("../film/film"), document.fonts.load("850 40px 'Archivo Variable'", "$65M").catch(() => {})]);
-      const film = play(host, make, { length: cut.length, still, stills: [0, 2.05, ...cut.facts, cut.me[0] + 0.3, cut.length], onFrame, part: (name) => root.querySelector<HTMLElement>(`[data-part="${name}"]`) });
-      const read = () => film.seek((scrollY / Math.max(1, range())) * cut.length); addEventListener("scroll", read, { passive: true }); addEventListener("resize", read); read(); root.dataset.ready = "";
-      root.toggleAttribute("data-still", still); /* Back to the start: fade over, don't rewind the whole film. */ for (const a of root.querySelectorAll("[data-go]")) a.addEventListener("click", (e) => { e.preventDefault(); film.leap(); scrollTo({ top: 0, behavior: "instant" }); $("[data-go]").focus({ preventScroll: true }); });
+      film = play(host, make, { length: cut.length, still, stills: [0, 2.05, ...cut.facts, cut.me[0] + 0.3, cut.length], onFrame, part: (name) => root.querySelector<HTMLElement>(`[data-part="${name}"]`) });
+      const read = () => film!.seek((scrollY / Math.max(1, range())) * cut.length); addEventListener("scroll", read, { passive: true }); addEventListener("resize", read); read(); root.dataset.ready = "";
+      root.toggleAttribute("data-still", still);
     } catch (e) { console.error(e); root.dataset.flat = ""; }
   };
   requestAnimationFrame(() => setTimeout(start, 30));
