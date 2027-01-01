@@ -1,0 +1,17 @@
+---
+/** Who she is, in the film where everything depends on where you stand. */
+import { getImage } from "astro:assets";
+import cut from "../../assets/me/cut.webp";
+import { artist } from "../../data/works";
+const { at } = Astro.props as { at: string; face: string }, me = await getImage({ src: cut, width: 720, format: "webp" });
+---
+<section class="cap me" data-pin="me" data-part="me" data-at={at}>
+  <h2>It depends</h2>
+  <img class="face" src={me.src} alt="Vaidehi, smiling, in a white blazer" width={720} height={960} loading="lazy" />
+  <dl>
+    {artist.study.map(([school, degree, years]) => <div><dt>{school}</dt><dd>{degree}, {years}</dd></div>)}
+    <div><dt>Skills</dt><dd>{artist.skills}</dd></div>
+    <div><dt>Awards</dt><dd>{artist.awards.map((x) => <span>{x}</span>)}</dd></div>
+  </dl>
+  <button type="button" class="more" data-gallery>See everything I've built</button>
+</section>

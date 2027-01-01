@@ -1,9 +1,9 @@
 import { CatmullRomCurve3, CircleGeometry, DoubleSide, LatheGeometry, Mesh, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, SplineCurve, type Texture, TubeGeometry, Vector2, Vector3, Vector4 } from "three";
-import foamUrl from "../../assets/me/water-foam.webp?url";
+import foamUrl from "../../assets/me/cup-foam.webp?url";
 import { NOISE } from "../film/sky";
 import { ease, mix, ramp, type Kit } from "./kit";
-import { makeGrain } from "./water-grain";
-import { DISC, HEAD, lake } from "./water-shaders";
+import { makeGrain } from "./cup-grain";
+import { cup, DISC, HEAD } from "./cup-shaders";
 
 /** Everything here is measured in cups: R is the width of her coffee from the middle to the wall. */
 const R = 0.0412, /** Table, this far under the foam. */ DEEP = 0.084, LIP = 0.0046, SLANT = 1.75;
@@ -61,7 +61,7 @@ void main(){ vec3 n=normalize(vN), v=normalize(cameraPosition-vW), L=normalize(v
   float w=window(p), r=length(p.xz), inner=step(r,1.03)*smoothstep(2.16,1.98,p.y), nl=max(dot(n,L),0.); float side=dot(normalize(p.xz+1e-4),SUNWARD); float own=mix(1.,smoothstep(.2,-.35,side),inner);
   float low=smoothstep(0.,1.9,p.y); vec3 c=vec3(.90,.875,.87)*lit(w*nl*1.28*own,(.42+.62*max(n.y,0.))*mix(.52,1.,low)*mix(1.,.72,inner));
   vec3 h=normalize(L+v); float spec=pow(max(dot(n,h),0.),70.)*.85+pow(max(dot(n,h),0.),16.)*.10, f=pow(1.-max(dot(n,v),0.),4.); c+=(SUNLIGHT*spec*w*own+SHADE*f*.42)*(1.-uDusk); c+=vec3(.30,.15,.50)*.10*(1.-low)*w; c*=mix(1.,smoothstep(-.05,.34,dot(n,v)),.8*(1.-inner)); gl_FragColor=vec4(c,1.); }`;
-/** The lake, turning into coffee, turning into foam with her in it. */
+/** Dark coffee with the sun in it, turning into foam with her in it. */
 const FOAM = /* glsl */ `varying vec3 vW,vN; uniform sampler2D uMap,uGrain; uniform float uSpan,uR,uBrew,uMilk,uWide,uSwirl,uGold; ${HEAD} ${LIGHT}
 ${SOFT} float fbm3o(vec2 p){ return two(p)+noise(p*4.12+51.)*.125-.05; }
 void main(){
@@ -90,8 +90,8 @@ void main(){
 
 const LID = /* glsl */ `uniform sampler2D uStill; uniform vec3 uSun; uniform vec2 uRes; void main(){ vec2 s=gl_FragCoord.xy/uRes; float d=length((s*2.-1.)*vec2(uRes.x/uRes.y,1.)-uSun.xy), a=smoothstep(uSun.z*.42,uSun.z+.002,d); if(a<.003) discard; gl_FragColor=vec4(texture2D(uStill,s).rgb,a); }`;
 
-/** Her cup on a table in the early light, and what she always has. It starts out as the lake and ends up as the sun. */
-export function makeTable(kit: Kit, when: { /** The lake is the coffee. */ over: number; /** The paper arrives. */ bill: number; /** The cup sets off to become the sun. */ leave: number; /** How high above the coffee we start, and how much lake that is. */ low: number; span: number }) {
+/** Her cup on a table in the early light, and what she always has. It starts out as the sky and ends up as the sun. */
+export function makeTable(kit: Kit, when: { /** The sky turns out to be coffee. */ over: number; /** The paper arrives. */ bill: number; /** The cup sets off to become the sun. */ leave: number; /** How high above the coffee we start, and how wide the coffee pretends to be. */ low: number; span: number }) {
   const RAD = Math.PI / 180, scene = new Scene(), cam = new PerspectiveCamera(50, 1, 0.004, 20), up = new Vector3(0, 0, -1), bill = kit.part("receipt"), light = { SUNWARD: { value: new Vector2(0.76, -0.65) }, uDusk: { value: 0 }, uBars: { value: new Vector4(3.35, 4.6, 2.15, 3.2) } };
   const turn = 0.6, along = [[1.05, 1.74], [1.3, 1.78], [1.5, 1.55], [1.54, 1.18], [1.4, 0.84], [1.18, 0.64], [1.02, 0.6]].map(([r, y]) => new Vector3(Math.cos(turn) * r, Math.sin(turn) * r, y));
   const uGrain = { value: makeGrain(kit.renderer) }, paper = { uPaper: { value: new Vector4(9, 0, 1, 1) }, uTilt: { value: new Vector2(1, 0) } };
@@ -99,7 +99,7 @@ export function makeTable(kit: Kit, when: { /** The lake is the coffee. */ over:
   const clay = new ShaderMaterial({ uniforms: light, vertexShader: VERT, fragmentShader: CLAY, side: DoubleSide });
   const wall = new SplineCurve([[0.036, -DEEP + 0.0004], [0.0405, -DEEP + 0.003], [0.0438, -0.05], [0.045, -0.012], [0.0453, LIP - 0.0032], [0.0448, LIP - 0.0006], [0.0436, LIP], [0.0424, LIP - 0.0008], [0.0416, LIP - 0.003], [0.0412, -0.004]].map(([x, y]) => new Vector2(x, y)));
   scene.add(new Mesh(new LatheGeometry(wall.getPoints(72), 160), clay), new Mesh(new TubeGeometry(new CatmullRomCurve3(along.map((v) => new Vector3(v.x * R, v.z * R - DEEP, v.y * R))), 60, 0.0044, 18), clay));
-  const foamU = { ...lake, ...light, uGrain, uMap: { value: kit.picture(foamUrl) as Texture }, uSpan: { value: when.span }, uR: { value: DISC }, uBrew: { value: 0 }, uMilk: { value: 0 }, uWide: { value: 0 }, uSwirl: { value: 1 }, uGold: { value: 0 } };
+  const foamU = { ...cup, ...light, uGrain, uMap: { value: kit.picture(foamUrl) as Texture }, uSpan: { value: when.span }, uR: { value: DISC }, uBrew: { value: 0 }, uMilk: { value: 0 }, uWide: { value: 0 }, uSwirl: { value: 1 }, uGold: { value: 0 } };
   scene.add(new Mesh(new CircleGeometry(0.0415, 160).rotateX(-Math.PI / 2), new ShaderMaterial({ uniforms: foamU, vertexShader: VERT, fragmentShader: FOAM })));
   const shot = kit.target(), lid = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { uStill: { value: shot.texture }, uSun: { value: new Vector3() }, uRes: { value: kit.size.px } }, transparent: true, depthTest: false, depthWrite: false, vertexShader: `void main(){ gl_Position=vec4(position.xy,0.,1.); }`, fragmentShader: LID })); lid.frustumCulled = false; lid.renderOrder = 999; lid.visible = false; kit.world.add(lid);
 

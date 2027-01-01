@@ -4,27 +4,21 @@ import "@fontsource-variable/archivo/wdth.css";
 import archivo from "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url";
 import { getImage } from "astro:assets";
 import Works from "../components/Works.astro";
-import frame from "../components/me/frame.astro";
-import night from "../components/me/night.astro";
-import porcelain from "../components/me/porcelain.astro";
-import steam from "../components/me/steam.astro";
-import water from "../components/me/water.astro";
+import cup from "../components/me/cup.astro";
+import depends from "../components/me/depends.astro";
 import Base from "../layouts/Base.astro";
 import { highlights } from "../data/works";
 import { site } from "../data/site";
 import { cuts, type Cut, type TakeName } from "../lab/takes/cuts";
-import "../styles/takes/night.css";
-import "../styles/takes/water.css";
-import "../styles/takes/steam.css";
-import "../styles/takes/frame.css";
-import "../styles/takes/porcelain.css";
-const first = import.meta.glob<{ default: ImageMetadata }>("../assets/first/*.webp", { eager: true }), opening = (shape: string) => first[`../assets/first/${Astro.props.cut.name === "night" ? "night" : "window"}-${shape}.webp`].default.src;
+import "../styles/takes/cup.css";
+import.meta.glob("../styles/takes/*.css", { eager: true });
+const first = import.meta.glob<{ default: ImageMetadata }>("../assets/first/*.webp", { eager: true }), opening = (shape: string) => first[`../assets/first/${Astro.props.cut.out ? "clouds" : "window"}-${shape}.webp`].default.src;
 export const getStaticPaths = () => Object.values(cuts).map((cut) => ({ params: { take: cut.name }, props: { cut } }));
-const { cut } = Astro.props as { cut: Cut }, Me = { frame, night, porcelain, steam, water }[cut.name as TakeName], files = import.meta.glob<{ default: ImageMetadata }>("../assets/paintings/*.webp", { eager: true });
+const { cut } = Astro.props as { cut: Cut }, Me = ({ above: cup, depends } satisfies Record<TakeName, unknown>)[cut.name as TakeName], files = import.meta.glob<{ default: ImageMetadata }>("../assets/paintings/*.webp", { eager: true });
 const art = Object.fromEntries(Object.entries(files).map(([k, v]) => [k.split("/").pop()!.replace(".webp", ""), v.default.src])), face = await getImage({ src: files["../assets/paintings/artist.webp"].default, width: 640, format: "webp" });
 ---
 <Base font={archivo}>
-  <main id="main" class="film" data-film data-take={cut.name} data-paintings={JSON.stringify(art)} style={`--len:${cut.length}`}>
+  <main id="main" class="film" data-film data-take={cut.name} data-cup={cut.out ? "" : undefined} data-paintings={JSON.stringify(art)} style={`--len:${cut.length}`}>
     <div class="stage">
       <picture class="first"><source media="(max-aspect-ratio: 9/10)" srcset={opening("tall")} /><img src={opening("wide")} alt="Night. Vaidehi at her window with a cup of coffee, her dog Ellie beside her, the moon behind the roof." fetchpriority="high" /></picture>
       <div class="host" data-host></div><div class="veil" data-veil></div>
@@ -50,7 +44,7 @@ const art = Object.fromEntries(Object.entries(files).map(([k, v]) => [k.split("/
 <script>
   import { cuts, type TakeName } from "../lab/takes/cuts";
   import type { Kit, Take } from "../lab/takes/kit";
-  const takes: Record<TakeName, () => Promise<{ default: (kit: Kit) => Take }>> = { night: () => import("../lab/takes/night"), water: () => import("../lab/takes/water"), steam: () => import("../lab/takes/steam"), frame: () => import("../lab/takes/frame"), porcelain: () => import("../lab/takes/porcelain") };
+  const takes: Record<TakeName, () => Promise<{ default: (kit: Kit) => Take }>> = { above: () => import("../lab/takes/above"), depends: () => import("../lab/takes/depends") };
   const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!, root = $("[data-film]"), host = $("[data-host]"), veil = $("[data-veil]"), cut = cuts[root.dataset.take as TakeName];
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches, caps = [...root.querySelectorAll<HTMLElement>("[data-at]")].map((el) => ({ el, at: el.dataset.at!.split(",").map(Number), on: -1 })), pins = new Map([...root.querySelectorAll<HTMLElement>("[data-pin]")].map((el) => [el.dataset.pin!, el]));
   const soft = (x: number) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); }, range = () => document.documentElement.scrollHeight - innerHeight;
