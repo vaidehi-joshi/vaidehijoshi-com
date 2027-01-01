@@ -1,1 +1,7 @@
 /* cream */
+/* cream: moon and sun sit high up between the links, so the shade behind those keeps to the sides. */
+.film[data-take="cream"] .top::before { mask-image: linear-gradient(90deg, #000 12%, transparent 27%, transparent 62%, #000 80%); }
+.film[data-take="cream"] .fact { bottom: 5vh; text-shadow: 0 1px 14px rgb(14 6 40 / 0.75), 0 0 40px rgb(14 6 40 / 0.5); }
+.film[data-take="cream"] .cap.fact p { color: #f6f0ff; }
+.film[data-take="cream"] .fact::before { content: ""; position: absolute; z-index: -1; inset: -3.5rem 0 -5vh; background: radial-gradient(60% 100% at 50% 100%, rgb(18 7 46 / 0.62), rgb(18 7 46 / 0.34) 45%, transparent); }
+@media (max-aspect-ratio: 9/10) { .film[data-take="cream"] .fact { bottom: 10vh; } .film[data-take="cream"] .fact::before { inset: -3.5rem 0 -10vh; background: linear-gradient(transparent, rgb(18 7 46 / 0.5) 35%, rgb(18 7 46 / 0.6)); } }
