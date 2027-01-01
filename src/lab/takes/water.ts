@@ -11,7 +11,7 @@ export default function make(kit: Kit): Take {
   const cut = cuts.water, F = cut.facts, RAD = Math.PI / 180;
   /** UP: level with the horizon, where the moon and its reflection meet in one disc.
    *  IN: the coffee fills the frame and becomes the lake. OUT: the lake is a cup on a table. LOW: how far above the coffee we are then. LEAVE: the cup becomes the sun. */
-  const IN = 4.3, UP = 5.65, DOWN = 12.35, OUT = 13.55, LEAVE = 16.45, LOW = 0.03, HIGH = 4, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const IN = 4.3, UP = 5.65, DOWN = 12.2, OUT = 13.1, LEAVE = 16.1, LOW = 0.03, HIGH = 4, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // The locks in front of her shoulders slide back behind them while the mug fills the picture, so only mug, hands and sleeves are left.
   const back = { value: 0 };
