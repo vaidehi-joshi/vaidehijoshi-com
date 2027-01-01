@@ -17,7 +17,7 @@ import "../styles/receipt.css";
     <div class="stage">
       <picture class="first"><source media="(max-aspect-ratio: 9/10)" srcset={tall.src} /><img src={wide.src} alt="Night. Vaidehi at her window with a cup of coffee, her dog Ellie beside her, the moon behind the roof." fetchpriority="high" /></picture>
       <div class="host" data-host></div><div class="veil" data-veil></div>
-      <nav class="top" aria-label="Main"><a href="#top" data-go="0">Vaidehi Joshi</a><span><button type="button" data-gallery>Gallery</button><button type="button" data-list>Read as a list</button><a href={site.resume}>Resume</a></span></nav>
+      <nav class="top" aria-label="Main"><a href="#top" data-go>Vaidehi Joshi</a><span><button type="button" data-gallery>Gallery</button><button type="button" data-list>Read as a list</button><a href={site.resume}>Resume</a></span></nav>
       <section class="cap open" data-at="-1,0.75">
         <h1><span>Vaidehi</span> <span>Joshi</span></h1>
         <p class="lede">I teach AI agents to work as a team. My dog remains unmanaged.</p>
@@ -29,7 +29,7 @@ import "../styles/receipt.css";
       <Receipt at={`${cut.me[0] - 0.45},${cut.me[1]}`} />
       <section class="cap end" data-at={`${cut.end - 0.55},999`}>
         <h2>And that was one sip.</h2>
-        <p>Time for a second sip?</p>
+        <p class="again">Time for a second sip? <a href="#top" data-go><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 13.5v-11M3.5 7 8 2.5 12.5 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>Back to the top</a></p>
         <p class="links"><a class="main" href={`mailto:${site.email}`}>Email me</a><a href={site.resume}>Resume</a><a href={site.github}>GitHub</a><a href={site.linkedin}>LinkedIn</a></p>
       </section>
     </div>
@@ -53,7 +53,7 @@ import "../styles/receipt.css";
       const [{ play }, { default: make }] = await Promise.all([import("../film/kit"), import("../film/film"), document.fonts.load("850 40px 'Archivo Variable'", "$65M").catch(() => {})]);
       const film = play(host, make, { length: cut.length, still, stills: [0, 2.05, ...cut.facts, cut.me[0] + 0.3, cut.length], onFrame, part: (name) => root.querySelector<HTMLElement>(`[data-part="${name}"]`) });
       const read = () => film.seek((scrollY / Math.max(1, range())) * cut.length); addEventListener("scroll", read, { passive: true }); addEventListener("resize", read); read(); root.dataset.ready = "";
-      root.toggleAttribute("data-still", still); $("[data-go]").addEventListener("click", (e) => { e.preventDefault(); film.leap(); scrollTo({ top: 0, behavior: "instant" }); });
+      root.toggleAttribute("data-still", still); /* Back to the start: fade over, don't rewind the whole film. */ for (const a of root.querySelectorAll("[data-go]")) a.addEventListener("click", (e) => { e.preventDefault(); film.leap(); scrollTo({ top: 0, behavior: "instant" }); $("[data-go]").focus({ preventScroll: true }); });
     } catch (e) { console.error(e); root.dataset.flat = ""; }
   };
   requestAnimationFrame(() => setTimeout(start, 30));
