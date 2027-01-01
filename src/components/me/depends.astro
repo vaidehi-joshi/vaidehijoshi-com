@@ -1,17 +1,23 @@
 ---
-/** Who she is, in the film where everything depends on where you stand. */
+/** The last place to stand. From there the sculpture is her, and everything about her lines up on both sides. */
 import { getImage } from "astro:assets";
 import cut from "../../assets/me/cut.webp";
 import { artist } from "../../data/works";
-const { at } = Astro.props as { at: string; face: string }, me = await getImage({ src: cut, width: 720, format: "webp" });
+import { cuts } from "../../lab/takes/cuts";
+const { at } = Astro.props as { at: string; face: string }, me = await getImage({ src: cut, width: 720, format: "webp" }), open = cuts.depends.facts[0];
 ---
-<section class="cap me" data-pin="me" data-part="me" data-at={at}>
-  <h2>It depends</h2>
-  <img class="face" src={me.src} alt="Vaidehi, smiling, in a white blazer" width={720} height={960} loading="lazy" />
-  <dl>
-    {artist.study.map(([school, degree, years]) => <div><dt>{school}</dt><dd>{degree}, {years}</dd></div>)}
-    <div><dt>Skills</dt><dd>{artist.skills}</dd></div>
-    <div><dt>Awards</dt><dd>{artist.awards.map((x) => <span>{x}</span>)}</dd></div>
-  </dl>
-  <button type="button" class="more" data-gallery>See everything I've built</button>
+<p class="cap line left depends" data-at={`${open - 1.75},${open - 0.72}`}>It depends on where you stand.</p>
+<section class="cap me" data-pin="me" data-at={at}>
+  <div class="around" data-part="around">
+    <div class="side">
+      <h2 data-far="0.92">From here, <span>it's me.</span></h2>
+      {artist.study.map(([school, degree, years], i) => <div data-far={i ? 0.86 : 0.94}><h3>{school}</h3><p>{degree}</p><p>{years}</p></div>)}
+    </div>
+    <img class="face" src={me.src} alt="Vaidehi, smiling, in a white blazer" width={720} height={960} loading="lazy" />
+    <div class="side">
+      <div data-far="1.1"><h3>Skills</h3><p>{artist.skills}</p></div>
+      <div data-far="1.07"><h3>Awards</h3>{artist.awards.map((x) => <p>{x}</p>)}</div>
+      <div data-far="1.09"><button type="button" class="more" data-gallery>See everything I've built</button></div>
+    </div>
+  </div>
 </section>

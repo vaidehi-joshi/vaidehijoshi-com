@@ -1,1 +1,18 @@
 /* depends: one sculpture, many readings. */
+[data-take="depends"] .line.depends { max-width: 9em; }
+/* About her: words on both sides of the sculpture. Each block hangs at its own depth and is laid there by the scene; from her spot they all line up. */
+[data-take="depends"]:not([data-flat]) .me { inset: 0; width: auto; translate: none; display: block; }
+[data-take="depends"] .around { --her: 0px; color: #ddd4f5; font-size: clamp(1rem, min(1.2vw, 2.1vh), 1.375rem); line-height: 1.45; }
+[data-take="depends"]:not([data-flat]) .around { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(var(--her) + clamp(2.5rem, 5vw, 6rem)); align-items: center; padding: 4.5rem var(--edge) 1.5rem; }
+[data-take="depends"] .side { display: grid; gap: clamp(1.1rem, 3.2vh, 2rem); justify-items: start; } [data-take="depends"]:not([data-flat]) .side > * { will-change: transform; }
+[data-take="depends"] .around h2 { font-size: clamp(2.25rem, min(4.3vw, 8vh), 5rem); line-height: 0.95; color: #f6ecdc; } [data-take="depends"] .around h2 span { display: block; }
+[data-take="depends"] .around h3 { margin: 0 0 0.15em; font: 700 1.08em/1.3 var(--sans); color: #f6ecdc; text-wrap: balance; }
+[data-take="depends"] .around .more { margin-top: 0.25rem; background: #f3e7d3; color: #1b1136; }
+@media (max-aspect-ratio: 9/10) {
+  [data-take="depends"] .line.depends { right: 1.25rem; max-width: 8.5em; }
+  [data-take="depends"]:not([data-flat]) .around { grid-template-columns: 1fr; align-content: end; row-gap: 0.75rem; padding: 0 1.25rem 3.2vh; font-size: clamp(0.9375rem, 2.2vw, 1.375rem); line-height: 1.38; }
+  [data-take="depends"] .side { gap: 0.6rem; } [data-take="depends"] .around h2 { font-size: clamp(1.75rem, 8vw, 3.5rem); } [data-take="depends"] .around h2 span { display: inline; }
+}
+@media (max-aspect-ratio: 9/10) and (max-height: 760px) { [data-take="depends"]:not([data-flat]) .around { font-size: 0.875rem; line-height: 1.32; row-gap: 0.5rem; padding-bottom: 1rem; } [data-take="depends"]:not([data-flat]) .side { gap: 0.45rem; } }
+/* Without the film. */
+[data-take="depends"][data-flat] .line.depends { display: none; } [data-take="depends"][data-flat] .around { display: grid; gap: 1.5rem; } [data-take="depends"][data-flat] .around h2 span { display: inline; }
