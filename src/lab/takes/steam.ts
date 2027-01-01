@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, Color, Mesh, type MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, Scene, type Texture, Vector2, Vector3 } from "three";
-import photo from "../../assets/me/cut.webp?url";
+import photo from "../../assets/me/steam-her.webp?url";
 import { highlights } from "../../data/works";
 import { cuts } from "./cuts";
 import { clamp, curve, ease, HOME, mix, OPEN, ramp, type Kit, type Take } from "./kit";
@@ -53,27 +53,34 @@ export default function make(kit: Kit): Take {
   const end = (t: number) => { kit.girl.root.visible = true; kit.close(home(t), ramp(t, cut.end - 1.2, cut.end)); };
 
   // Where she sits, how the hand moves, and what the finger writes: all laid out against the page, so words and glass agree at any size.
-  let arcs: Sweep[] = [], drops: { x: number; y: number; r: number; rest: number; wait: number }[] = []; const times = [[0, 0.36], [0.4, 0.56], [0.54, 0.7], [0.69, 0.83], [0.82, 0.97]];
+  let arcs: Sweep[] = [], drops: { x: number; y: number; r: number; wait: number; /** A drip from where the hand lifted off: how far it runs, and when. */ run?: number; from?: number }[] = []; const times = [[0, 0.36], [0.4, 0.56], [0.54, 0.7], [0.69, 0.83], [0.82, 0.97]];
   const plan = () => {
     const { w, h, tall } = kit.size, a = w / h, top = panel?.offsetParent?.getBoundingClientRect(), box = (e: HTMLElement | null) => { const r = e!.getBoundingClientRect(); return { x: r.left - (top?.left ?? 0), y: r.top - (top?.top ?? 0), w: r.width, h: r.height }; }; if (!panel || labels.some((l) => !l)) return;
     // On a phone she and the wiped patch fill whatever room the words leave above them, so a short screen never puts writing on her face.
-    const bar = 46 / h, room = tall ? clamp((box(labels[0]).y / h - bar) / 0.3975, 0.4, 1.25) : 1, drop = (y: number) => 1 - bar - (0.9455 - y) * room, wide0 = tall ? a / 0.462 / room : 1, H = tall ? 0.57 * room : 1.13, W = H * 0.75, cx = tall ? a * 0.5 : Math.min(a * 0.285, 0.5), low = tall ? drop(0.474) : -0.07; G.uMe.value.set(cx - W * 0.527, low, W, H); G.uFace.value.set(cx, low + H * 0.6, W * 0.24, H * 0.24);
-    arcs = tall ? [{ x: cx + 0.02, y: -0.288, r: 1.14, half: 0.118, a: 1.75, b: 1.43 }, { x: cx - 0.01, y: -0.288, r: 0.975, half: 0.112, a: 1.4, b: 1.77 }, { x: cx + 0.01, y: -0.288, r: 0.9, half: 0.055, a: 1.73, b: 1.44 }].map((s) => ({ x: s.x, y: drop(s.y), r: s.r * room, half: s.half * room, a: Math.PI / 2 + (s.a - Math.PI / 2) * wide0, b: Math.PI / 2 + (s.b - Math.PI / 2) * wide0 }))
-      : [{ x: cx + 0.13, y: -0.66, r: 1.36, half: 0.232, a: 1.955, b: 1.515 }, { x: cx + 0.04, y: -0.66, r: 0.96, half: 0.27, a: 1.5, b: 2.02 }, { x: cx, y: -0.66, r: 0.72, half: 0.13, a: 1.95, b: 1.42 }];
+    const bar = 62 / h, room = tall ? clamp((box(labels[0]).y / h - bar) / 0.3975, 0.4, 1.25) : 1, drop = (y: number) => 1 - bar - (0.9455 - y) * room, wide0 = tall ? Math.min(1.55, a / 0.462 / room) : 1, H = tall ? 0.57 * room : 1.13, W = H * 0.75, cx = tall ? a * 0.5 : Math.min(a * 0.285, 0.5), low = tall ? drop(0.474) : -0.07; G.uMe.value.set(cx - W * 0.527, low, W, H); G.uFace.value.set(cx, low + H * 0.6, W * 0.24, H * 0.24);
+    arcs = tall ? [{ x: cx + 0.02, y: -0.288, r: 1.128, half: 0.108, a: 1.75, b: 1.43 }, { x: cx - 0.01, y: -0.288, r: 0.975, half: 0.112, a: 1.4, b: 1.77 }, { x: cx + 0.01, y: -0.288, r: 0.9, half: 0.055, a: 1.73, b: 1.44 }].map((s) => ({ x: s.x, y: drop(s.y), r: s.r * room, half: s.half * room, a: Math.PI / 2 + (s.a - Math.PI / 2) * wide0, b: Math.PI / 2 + (s.b - Math.PI / 2) * wide0 }))
+      : [{ x: cx + 0.13, y: -0.66, r: 1.36, half: 0.232, a: 1.955, b: 1.53 }, { x: cx + 0.04, y: -0.66, r: 0.96, half: 0.27, a: 1.525, b: 2.02 }, { x: cx, y: -0.66, r: 0.72, half: 0.13, a: 1.95, b: 1.42 }];
     arcs.forEach((s, i) => G.uArc.value[i].set(s.x, s.y, s.r, s.half));
-    const notes: Note[] = labels.map((l, i) => { const b = box(l), text = l!.textContent!.trim(), digits = /\d/.test(text), high = i ? (digits ? 1.5 : 1.95) : 1.95, size = Math.min((b.h * (digits ? 0.66 : 0.8)) / high, b.w / wide(text)); return { text, x: b.x, y: b.y + b.h * (i ? 0.72 : 0.84), size, r: i ? Math.max(tall ? 1.3 : 2, size * 0.082) : size * 0.088, from: times[i][0], to: times[i][1], drips: i ? undefined : [0, 0, 0, 0, 0, 0, size * 0.55, 0, 0] }; });
+    // The short words share one size of hand and stand on the line of the details next to them.
+    const line = (l: HTMLElement) => { const d = l.nextElementSibling, c = d && document.createTreeWalker(d, NodeFilter.SHOW_TEXT).nextNode(); if (!c) return 0; const r = document.createRange(); r.setStart(c, 0); r.setEnd(c, 1); const f = r.getBoundingClientRect(); return f.top - (top?.top ?? 0) + f.height * 0.77; };
+    const digits = (s: string) => /\d/.test(s), small = Math.min(...labels.slice(1, 3).map((l) => box(l).w / wide(l!.textContent!.trim())), (box(labels[1]).h * 0.72) / 1.5);
+    const notes: Note[] = labels.map((l, i) => { const b = box(l), text = l!.textContent!.trim(), size = i ? (digits(text) ? small : Math.min(small * (tall ? 1.4 : 1.12), b.w / wide(text))) : Math.min((b.h * 0.8) / 1.95, b.w / wide(text)); return { text, x: b.x, y: i ? line(l!) : b.y + b.h * 0.84, size, r: i ? Math.max(tall ? 1.1 : 2, size * 0.088) : size * (tall ? 0.082 : 0.092), from: times[i][0], to: times[i][1], drips: i ? undefined : [0, 0, 0, 0, 0, 0, size * 0.33, 0, 0] }; });
     G.tInk.value?.dispose(); G.tInk.value = ink(notes, w, h, tall ? 2 : Math.min(1.5, Math.max(1, 1500 / w))); kit.renderer.initTexture(G.tInk.value);
     // Drops keep well clear of her face and of the words.
-    drops = (tall ? [[a - 0.009, 0.58, 0.007]] : [[0.045, 0.93, 0.0105], [a * 0.52, 0.99, 0.0105], [a * 0.978, 0.93, 0.0095]]).map(([x, y, r], i) => ({ x, y, r, rest: 0.25 + 0.13 * i, wait: i * 3.7 }));
+    drops = (tall ? [[a - 0.009, 0.58, 0.007]] : [[a * 0.978, 0.93, 0.0095]]).map(([x, y, r], i) => ({ x, y, r, wait: i * 7.3 })); if (!tall) drops.push({ x: cx + 0.366, y: 0.30, r: 0.0085, wait: 0, run: 0.23, from: HAND[1][1] - 0.2 }, { x: cx + 0.298, y: 0.17, r: 0.0065, wait: 0, run: 0.10, from: HAND[2][1] - 0.1 });
   };
   void document.fonts.ready.then(() => size.set(0, 0));
+  /** While the window is pale with fog the links above it turn from white to ink. */
+  const film = panel?.closest<HTMLElement>(".film"); let pale = false; const tint = (on: boolean) => { if (on !== pale) { pale = on; film?.toggleAttribute("data-pale", on); } };
+  /** Where the sun will stand once the room is back: its glow is in the fog first. Poses the last scene, so the one on screen has to be posed after this. */
+  const rise = (t: number) => { end(Math.max(t, TURN - 0.25)); kit.cam.updateMatrixWorld(); spot.set(-0.13, 0.055, 1).normalize().multiplyScalar(200).add(kit.cam.position).project(kit.cam); G.uRise.value.set(spot.x / 2 + 0.5, spot.y / 2 + 0.5, (kit.size.tall ? 0.042 : 0.057) / (2 * Math.tan((kit.cam.fov * Math.PI) / 360))); };
   const pane = (t: number) => {
-    const s = still && t > FACTS[3] + 0.5 && t < OUT ? HOLD : t, on = s > FOG[0] - 0.05 && s < DRY[1] + 0.05; glass.enabled = on; if (!on) return;
+    const s = still && t > FACTS[3] + 0.5 && t < OUT ? HOLD : t, on = s > FOG[0] - 0.05 && s < DRY[1] + 0.05; glass.enabled = on; tint(s > FOG[0] + 0.5 && s < DRY[0] + 0.3); if (!on) return; if (s > SUN[0]) rise(s);
     G.uT.value = kit.clock; G.uDay.value = uDay(s); G.uFog.value = ramp(s, FOG[0], FOG[1]); G.uDry.value = ramp(s, DRY[0], DRY[1]) * 1.25; G.uOn.value = ease(s, SWAP - 0.28, SWAP + 0.28) * (1 - ease(s, TURN - 0.2, TURN + 0.1)); G.uBack.value = ramp(s, OVER[0], OVER[1]); G.uSun.value = ramp(s, SUN[0], SUN[1]);
     arcs.forEach((q, i) => { const k = ramp(s, HAND[i][0], HAND[i][1]); G.uGo.value[i].set(q.a, q.b, k > 0 ? Math.max(0.0001, k) : 0, 3.7 * (i + 1)); });
     const wrote = clamp((s - WRITE[0]) / (WRITE[1] - WRITE[0])) * 1.3; G.uInk.value = wrote || -1;
     rows.forEach((r, i) => { if (!r) return; const a = i < 4 ? times[i + 1][0] + 0.05 : 0.98, k = ease(wrote, a, a + 0.18); r.style.setProperty("--in", k.toFixed(3)); });
-    for (let i = 0; i < DROPS; i++) { const d = drops[i], o = G.uDrop.value[i]; if (!d) { o.w = 0; continue; } const T = 17, c = (kit.clock + d.wait) % T, fall = c < 2 ? 0 : (c - 2) * 0.035 + 0.06 * Math.floor((c - 2) / 1.9) * ease(((c - 2) % 1.9) / 1.9, 0, 0.3) + 0.035 * Math.floor((c - 2) / 1.9); G.uTop.value[i] = d.y; o.set(d.x, d.y - fall, d.r * ease(c, 0, 1.6), ease(s, FOG[1] - 0.1, FOG[1] + 0.3) * (1 - ease(c, T - 2, T)) * (1 - G.uBack.value)); }
+    for (let i = 0; i < DROPS; i++) { const d = drops[i], o = G.uDrop.value[i]; if (!d) { o.w = 0; continue; } G.uTop.value[i] = d.y; if (d.run) { const k = clamp((s - d.from!) / 1.5); o.set(d.x, d.y - d.run * (1 - (1 - k) ** 2.2), d.r * ease(k, 0, 0.12), ease(k, 0, 0.06) * (1 - G.uBack.value)); continue; } const T = 17, c = (kit.clock + d.wait) % T, fall = c < 2 ? 0 : (c - 2) * 0.035 + 0.06 * Math.floor((c - 2) / 1.9) * ease(((c - 2) % 1.9) / 1.9, 0, 0.3) + 0.035 * Math.floor((c - 2) / 1.9); o.set(d.x, d.y - fall, d.r * ease(c, 0, 1.6), ease(s, FOG[1] - 0.1, FOG[1] + 0.3) * (1 - ease(c, T - 2, T)) * (1 - G.uBack.value)); }
   };
 
   return { scenes: [kit.world], draw(t) {

@@ -33,16 +33,18 @@ export const wide = (text: string) => [...text].reduce((s, c) => s + (G[c]?.w ??
  */
 export function ink(notes: Note[], w: number, h: number, k: number) {
   const W = Math.round(w * k), H = Math.round(h * k), near = new Float32Array(W * H), when = new Float32Array(W * H); let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const mark = (a: P, b: P, r: number, t0: number, t1: number) => {
-    const R = r * 2, x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - R)), x1 = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0]) + R)), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - R)), y1 = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + R)), dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const s = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / l)), d = 1 - Math.hypot(x - a[0] - dx * s, y - a[1] - dy * s) / R, i = (H - 1 - y) * W + x; if (d > near[i]) { near[i] = d; when[i] = t0 + (t1 - t0) * s; } }
+  const mark = (a: P, b: P, r: number, t0: number, t1: number, r1 = r) => {
+    const R = Math.max(r, r1) * 2, x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - R)), x1 = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0]) + R)), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - R)), y1 = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + R)), dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const s = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / l)), d = 1 - Math.hypot(x - a[0] - dx * s, y - a[1] - dy * s) / (2 * (r + (r1 - r) * s)), i = (H - 1 - y) * W + x; if (d > near[i]) { near[i] = d; when[i] = t0 + (t1 - t0) * s; } }
   };
   for (const n of notes) {
     // Lay the letters out, each a little off the line, as a hand does.
-    const lines: P[][] = []; if (n.path) for (const p of n.path) lines.push(spline(p, 14).map(([x, y]) => [n.x + x, n.y + y])); else { let at = 0; for (const c of n.text!) { const g = G[c]; if (!g) continue; const up = (rnd() - 0.5) * 0.09, tilt = (rnd() - 0.5) * 0.05; for (const s of g.s) lines.push(spline(s, 9).map(([x, y]) => [n.x + (at + x + (y - 0.5) * (0.07 + tilt)) * n.size, n.y - (y + up) * n.size])); at += g.w; } }
+    const lines: P[][] = []; if (n.path) for (const p of n.path) lines.push(spline(p, 14).map(([x, y]) => [n.x + x, n.y + y])); else { let at = 0; for (const c of n.text!) { const g = G[c]; if (!g) continue; const up = (rnd() - 0.5) * 0.13, tilt = (rnd() - 0.5) * 0.11, tall = 0.95 + rnd() * 0.11, broad = 0.93 + rnd() * 0.12; for (const s of g.s) lines.push(spline(s.map(([x, y]): P => [x + (rnd() - 0.5) * 0.06, y + (rnd() - 0.5) * 0.06]), 9).map(([x, y]) => [n.x + (at + x * broad + (y - 0.5) * (0.07 + tilt)) * n.size, n.y - (y * tall + up) * n.size])); at += g.w * (0.98 + rnd() * 0.06); } }
     const length = (p: P[]) => p.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0), gap = n.size * 0.9, all = lines.reduce((s, p) => s + length(p) + gap, 0); let gone = 0; const time = () => n.from + ((n.to - n.from) * gone) / all;
     lines.forEach((p, j) => {
-      for (let i = 1; i < p.length; i++) { const t0 = time(), l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); gone += l; /* the finger presses harder where it slows down */ const slow = i < 3 || i > p.length - 4 ? 1.1 : 1; mark([p[i - 1][0] * k, p[i - 1][1] * k], [p[i][0] * k, p[i][1] * k], n.r * k * slow, t0, time()); }
+      // A finger lands with its whole tip, thins out while it moves, wavers, and stops with a blob again.
+      const whole = length(p) || 1, o1 = rnd() * 9, o2 = rnd() * 9, press = (l: number) => { const s = l / whole, e = Math.min(l, whole - l) / n.r; return n.r * (0.94 + 0.10 * Math.sin(s * 5 + o1) + 0.04 * Math.sin(s * 11 + o2) + (n.r < 1.6 ? 0.12 : l < whole / 2 ? 0.34 : 0.26) * Math.exp(-e * e * 0.55)); }; let gone0 = 0;
+      for (let i = 1; i < p.length; i++) { const t0 = time(), l = Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]), r0 = press(gone0); gone += l; gone0 += l; mark([p[i - 1][0] * k, p[i - 1][1] * k], [p[i][0] * k, p[i][1] * k], r0 * k, t0, time(), press(gone0) * k); }
       // Water pushed aside gathers at the foot of a stroke and runs.
       const run = n.drips?.[j]; if (run) { const f = p.reduce((a, b) => (b[1] > a[1] ? b : a)), t = time(); let y = 0, x = f[0]; const N = 16; for (let i = 0; i < N; i++) { const nx = x + (rnd() - 0.5) * n.r * 0.16, ny = y + run / N; mark([x * k, (f[1] + y) * k], [nx * k, (f[1] + ny) * k], n.r * k * (i > N - 3 ? 0.52 : 0.3), t + 0.05 + 0.3 * (i / N), t + 0.05 + 0.3 * ((i + 1) / N)); x = nx; y = ny; } }
       gone += gap;
