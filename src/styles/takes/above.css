@@ -1,1 +1,4 @@
-/* above: captions on the clouds, under the figure */
+/* above: the caption lies on the clouds under the figure, over a little extra night so it always reads. */
+.film[data-take="above"] .fact { bottom: 7vh; text-shadow: 0 1px 14px rgb(14 6 40 / 0.75), 0 0 40px rgb(14 6 40 / 0.5); }
+.film[data-take="above"] .cap.fact p { color: #f6f0ff; }
+.film[data-take="above"] .fact::before { content: ""; position: absolute; z-index: -1; inset: -3.5rem 0 -7vh; background: radial-gradient(60% 100% at 50% 100%, rgb(18 7 46 / 0.62), rgb(18 7 46 / 0.34) 45%, transparent); }

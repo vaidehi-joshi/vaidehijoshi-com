@@ -51,11 +51,11 @@ export const uAir = { ...cup, uT: uSky.uT, uDawn: uSky.uDawn, uN: { value: null 
   /** Where the moon is, and how big it looks (the tangent of its radius). */ uMoon: { value: new Vector4(-0.432, 0.2592, -0.864, 0.172) },
   /** The sun comes up from behind the clouds. */ uSun: { value: new Vector3(-0.1287, 0.0545, 0.9902) },
   /** The word whose shadow is lying on the clouds: its shape, where it stands (x, z, cos, sin) and its width, height, foot and strength. */
-  uText: { value: null as Texture | null }, uPlace: { value: new Vector4(0, 0, 1, 0) }, uCast: { value: new Vector4(1, 1, 0, 0) } };
+  uText: { value: null as Texture | null }, uPlace: { value: new Vector4(0, 0, 1, 0) }, uCast: { value: new Vector4(1, 1, 0, 0) }, /** How dark the soft pool of shade under that word is, 0 to 1. It sets pale letters off against bright cloud. */ uPool: { value: 0 } };
 /** One sky for everything in the film: night, blue hour, sunrise. The clouds and the letters borrow their colours from it. */
 export const AIR = /* glsl */ `
 
-${HEAD} uniform float uDawn,uOne,uCup; uniform vec3 uHi,uLo; uniform sampler2D uN,uText; uniform vec4 uMoon,uPlace,uCast,uSwell;
+${HEAD} uniform float uDawn,uOne,uCup; uniform vec3 uHi,uLo; uniform sampler2D uN,uText; uniform vec4 uMoon,uPlace,uCast,uSwell; uniform float uPool;
 #define MOON uMoon.xyz
 uniform vec3 uSun;
 #define SUN uSun
@@ -73,7 +73,7 @@ vec2 onBall(vec3 d){ vec3 F=-vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2
 /** The one ball: moon first, sun later, in the coffee's own colours. */
 vec3 ball(vec3 c, vec3 d){
   vec2 q=onBall(d)/uMoon.w; float m=length(q), out1=max(m-1.,0.); c+=uGlow*(exp(-out1*1.06)*.26+exp(-out1*.33)*.055); if(m>1.01) return c;
-  float sea=1.-(.5+.62*smoothstep(.3,.72,fbm(vec2(q.x,-q.y)*2.75+3.))); vec3 disc=mix(uLow,uDisc,smoothstep(-.95,.55,q.y))*(1.-sea*uPale)*(1.-.22*pow(clamp(m,0.,1.),4.));
+  float sea=1.-(.5+.62*smoothstep(.3,.72,fbm(vec2(q.x,-q.y)*2.75+3.))); vec3 disc=mix(uLow,uDisc*mix(.94,1.,uPale),smoothstep(-1.05,mix(1.25,.55,uPale),q.y))*(1.-sea*uPale)*(1.-.22*pow(clamp(m,0.,1.),4.));
   return mix(c,mix(disc,c,.42*exp(-max(d.y,0.)*9.)),smoothstep(1.006,.994,m)); }
 /** The same view as the coffee gives of it, looking straight down into the mug. */
 vec3 inCup(vec3 d){ vec2 q=onBall(d), s; float F; vec3 down=normalize(vec3(q.x,-1.,-q.y)); return mirror(vec2(q.x,-q.y)*4.,down,4./-down.y,${DISC},s,F); }
@@ -119,14 +119,14 @@ void main(){
   // Strides as long as the open air allows, then small steps through the skin. Everything gets coarser with distance, so far ridges never flicker.
   float dark=mix(1.-smoothstep(.05,.45,uDawn),1.,uOne*.8), face=max(0.,dot(normalize(d.xz),normalize(B.xz))), sun1=sunward(d); s+=jit*(.4+s*.012);
   vec3 shadeC=hour(vec3(.020,.015,.080),mix(vec3(.034,.030,.130),vec3(.105,.052,.185),sun1),vec3(.150,.052,.190)), lightC=hour(vec3(.150,.122,.420),mix(vec3(.250,.200,.620),vec3(.860,.390,.460),sun1*sun1),mix(vec3(.58,.25,.36),vec3(1.05,.46,.24),sun1)), rimC=mix(vec3(.80,.72,1.30),vec3(1.10,.56,.26),smoothstep(.25,.9,uDawn)); float road=pow(face,8.)*.45+pow(face,50.)*.55, front=mix(mix(.34,.62,smoothstep(.2,.9,uDawn)),1.,smoothstep(6.,70.,s));
-  if(uOne>.5){ float k=aside(d); shadeC=uMid*.62+uZen*.5; lightC=mix(uHor*1.5+uSide,uSide*3.,k)+uHi*.05; rimC=uDisc*.75; }
+  if(uOne>.5){ float k=aside(d); shadeC=uMid*.62+uZen*.5; lightC=mix(uHor*1.5+uSide*mix(1.,.5,uDawn),uSide*mix(3.,2.1,uDawn),k)+uHi*.05; rimC=uDisc*.75; }
   for(int i=0;i<${steps};i++){
     vec3 p=uEye+d*s; if(p.y<${(TOP - 14).toFixed(2)}||s>340.) break; float l=clamp(log2(s*.02),0.,4.), h=heads(p.xz,l), in1=inside(p,h,l), thick=.5+s*.006, a0=smoothstep(0.,thick*2.,in1), step=max(.28+s*.0065,-in1*.55);
     if(a0>0.){
       // Light comes in from the moon's side and from above; folds stay dark, thin edges light up when the moon is behind them.
       float to=inside(p+L*4.,heads(p.xz+L.xz*4.,l),l), open=exp(-max(0.,to)*.7), sky=clamp(1.+(p.y-h)*.16,0.,1.), a=1.-exp(-a0*step*.9), lit=(1.-shade(p)*dark);
       vec3 c=mix(shadeC,lightC,clamp(open*.58*mix(.22,1.,lit)+sky*sky*.06,0.,1.)); c+=rimC*road*open*open*.9*lit*(1.-a0*.7);
-      c=mix(c*mix(front,1.,smoothstep(10.,70.,s)),haze(d),1.-exp(-max(0.,s-20.)*.0058)); sum+=c*a*left; seen+=s*a*left; left*=1.-a; if(left<.02) break; }
+      if(uPool>0.){ vec2 o=p.xz-uPlace.xy; o=vec2(dot(o,uPlace.zw),dot(o,vec2(-uPlace.w,uPlace.z))-uCast.y*.35)/vec2(uCast.x*.60,uCast.y*1.3); c*=1.-uPool*exp(-dot(o,o)*1.3); } c=mix(c*mix(front,1.,smoothstep(10.,70.,s)),haze(d),1.-exp(-max(0.,s-20.)*.0058)); sum+=c*a*left; seen+=s*a*left; left*=1.-a; if(left<.02) break; }
     s+=step; }
   vec3 floor1=mix(shadeC*.8*front,haze(d),1.-exp(-max(0.,s-20.)*.0058)); sum+=floor1*left; seen+=s*left; sum=mix(sum,air(vec3(d.x,min(d.y,-.004),d.z)),smoothstep(150.,330.,seen)); gl_FragColor=vec4(sum,1.); }`;
 
@@ -149,7 +149,7 @@ const VEIL = new ShaderMaterial({ transparent: true, colorWrite: false, polygonO
 /** Pale satin, lit softly from the front and edged by the ball behind it. Whole from top to bottom: only while it comes up through the clouds are its feet still in them. */
 const SATIN = /* glsl */ `varying vec3 vN,vW; uniform float uShow,uFoot,uTall,uRise; ${AIR} void main(){
   vec3 n=normalize(vN), d=normalize(vW-cameraPosition); float y=(vW.y-uFoot)/uTall, up=clamp(y,0.,1.), key=clamp(dot(n,normalize(vec3(-.4,.55,.75)))*.55+.45,0.,1.);
-  vec3 c=mix(uLo,uHi,pow(key,1.5)*mix(.50,1.,smoothstep(-.05,.75,up)));
+  vec3 c=mix(uLo,uHi,pow(key,1.5)*mix(mix(.50,.16,uDawn),1.,smoothstep(-.05,mix(.75,.62,uDawn),up)));
   float edge=1.-smoothstep(.5,.96,abs(n.z)), lit=pow(max(dot(n,normalize(MOON+vec3(0.,.7,.1))),0.),1.2); c+=uDisc*edge*lit*mix(.3,.85,up)+uDisc*pow(1.-clamp(abs(dot(n,-d)),0.,1.),3.)*.35*up; c=min(c,uHi*.86+uDisc*.05);
   // Moonlight comes back up off the clouds and finds the undersides.
   c+=hour(vec3(.16,.13,.42),vec3(.24,.13,.36),vec3(.42,.19,.17))*(.18+.82*max(0.,-n.y))*exp(-up*4.5); c=mix(c,haze(d),.05);

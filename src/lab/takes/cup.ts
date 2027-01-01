@@ -48,7 +48,7 @@ export function throughTheCup(kit: Kit, cut: Cut, make: (sky: Sky) => Middle): T
   const mug = () => { kit.coffee.getWorldPosition(coffeeU.uMid0.value); const h = Math.max(LOW, kit.cam.position.distanceTo(coffeeU.uMid0.value)), wide = Math.atan(0.0408 / h); coffeeU.uR.value = Math.min(DISC, wide * 0.42); coffeeU.uBrew.value = ease(h, 0.05, 0.3); };
   const ring = (i: number, from: number, last: number, t: number, high: number) => { const u = clamp((t - from) / last); cup.uRing.value[i].set(0, 0, u * 9, u > 0 && u < 1 ? high * Math.min(1, u * 6) * (1 - u) : 0); };
   /** The sky over her house: the moon behind the roof, the sun in front of the window. */
-  const house = () => { const az = -26.57 * RAD, el = 15.02 * RAD; uAir.uOne.value = uAir.uCup.value = uAir.uCast.value.w = 0; uAir.uMoon.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el), 0.174); uAir.uSun.value.set(-0.1287, 0.0545, 0.9902); uAir.uSwell.value.set(0, 0, 56, 0); };
+  const house = () => { const az = -26.57 * RAD, el = 15.02 * RAD; uAir.uOne.value = uAir.uCup.value = uAir.uPool.value = uAir.uCast.value.w = 0; uAir.uMoon.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el), 0.174); uAir.uSun.value.set(-0.1287, 0.0545, 0.9902); uAir.uSwell.value.set(0, 0, 56, 0); };
   const middle = make({
     scene: air.scene, clouds: () => air.render(kit.cam),
     ball(high, round, size) { const e = high * RAD, a = round * RAD; uAir.uMoon.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e), BALL * size); uAir.uSun.value.set(uAir.uMoon.value.x, uAir.uMoon.value.y, uAir.uMoon.value.z); },
