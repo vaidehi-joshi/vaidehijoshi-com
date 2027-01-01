@@ -13,7 +13,7 @@ const RAD = Math.PI / 180, LOW = 0.03, HIGH = 4;
 
 /** What lies between the two cups. */
 export interface Middle { scene: Scene; /** From IN to the cut's out. It has to start and end on the coffee's own picture, see `hold`. */ draw(t: number): void }
-export interface Sky { /** The clouds and the sky, without the house. */ scene: Scene; /**
+export interface Sky { /** The clouds and the sky, without the house. */ scene: Scene; /** Draw the clouds for where the camera is now. Call it after aiming and before showing; skip it while none are in the picture. */ clouds(): void; /**
    * Point the ball: how high above the horizon and how far round (degrees), and how big (1 is as in the coffee).
    * In the coffee's picture the camera has to look straight at it, at least 30 degrees up so no cloud is in sight.
    */ ball(high: number, round: number, size: number): void; /** 0: clouds. 1: exactly what the coffee shows. */ coffee(k: number): void; /** 0 is moonlight, 1 is sunrise: the ball, the clouds and everything lit by them. */ hour(dawn: number): void }
@@ -24,7 +24,7 @@ export interface Sky { /** The clouds and the sky, without the house. */ scene: 
  */
 export function throughTheCup(kit: Kit, cut: Cut, make: (sky: Sky) => Middle): Take {
   const OUT = cut.out!, LEAVE = OUT + 3, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const air = makeAir(kit.phone); kit.world.remove(kit.world.children[0]); kit.world.add(air.sheet, air.dome);
+  const air = makeAir(kit); kit.world.remove(kit.world.children[0]); kit.world.add(air.sheet, air.dome);
 
   // The locks in front of her shoulders slide back behind them while the mug fills the picture, so only mug, hands and sleeves are left.
   const back = { value: 0 };
@@ -48,16 +48,16 @@ export function throughTheCup(kit: Kit, cut: Cut, make: (sky: Sky) => Middle): T
   const mug = () => { kit.coffee.getWorldPosition(coffeeU.uMid0.value); const h = Math.max(LOW, kit.cam.position.distanceTo(coffeeU.uMid0.value)), wide = Math.atan(0.0408 / h); coffeeU.uR.value = Math.min(DISC, wide * 0.42); coffeeU.uBrew.value = ease(h, 0.05, 0.3); };
   const ring = (i: number, from: number, last: number, t: number, high: number) => { const u = clamp((t - from) / last); cup.uRing.value[i].set(0, 0, u * 9, u > 0 && u < 1 ? high * Math.min(1, u * 6) * (1 - u) : 0); };
   /** The sky over her house: the moon behind the roof, the sun in front of the window. */
-  const house = () => { const az = -26.57 * RAD, el = 15.02 * RAD; uAir.uOne.value = uAir.uCup.value = uAir.uCast.value.w = 0; uAir.uMoon.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el), 0.174); uAir.uSun.value.set(-0.1287, 0.0545, 0.9902); uAir.uSwell.value.set(0, 0, 56, 0.62); };
+  const house = () => { const az = -26.57 * RAD, el = 15.02 * RAD; uAir.uOne.value = uAir.uCup.value = uAir.uCast.value.w = 0; uAir.uMoon.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el), 0.174); uAir.uSun.value.set(-0.1287, 0.0545, 0.9902); uAir.uSwell.value.set(0, 0, 56, 0); };
   const middle = make({
-    scene: air.scene,
+    scene: air.scene, clouds: () => air.render(kit.cam),
     ball(high, round, size) { const e = high * RAD, a = round * RAD; uAir.uMoon.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e), BALL * size); uAir.uSun.value.set(uAir.uMoon.value.x, uAir.uMoon.value.y, uAir.uMoon.value.z); },
     coffee(k) { uAir.uCup.value = k; },
     hour(d) { dawnOnCup(d); kit.light(d); },
   });
 
   return {
-    scenes: [kit.world, middle.scene, table.scene],
+    scenes: [kit.world, middle.scene, air.ray, table.scene],
     draw(t) {
       if (still && Math.abs(t - cut.me[0] - 0.3) < 0.01) t = LEAVE - 0.3; // one picture of this part: the finished one
       const { tall } = kit.size; cup.uDir.value.set(0, 1, 0); ring(0, IN - 0.55, 1.5, t, 0.0045); ring(1, OUT - 0.45, 1.3, t, 0.004);
@@ -70,9 +70,9 @@ export function throughTheCup(kit: Kit, cut: Cut, make: (sky: Sky) => Middle): T
           dir.set(0, p[4] - p[1], p[5] - p[2]).normalize(); up.set(0, Math.max(0, -dir.z), dir.y); if (tall) p[6] = 41 + Math.max(0, p[6] - 31); kit.aim(p, { up, near: 0.004, sway: 0.04 * (1 - ease(t, 2.4, 3.6)), ox: tall ? 0 : -0.1 * ease(t, 1.85, 2.3) * (1 - ease(t, 2.85, 3.5)) });
           const a1 = (1 - ramp(t, 1.5, 1.7)) + ramp(t, 2.8, 3.0) * (1 - ramp(t, 3.05, 3.35)); plume.visible = a1 > 0.02; plume.material.uniforms.uA.value = a1; plume.position.set(mid.x, mid.y + 0.156, mid.z); plume.rotation.y = Math.atan2(p[0], p[2] - mid.z);
         }
-        mug(); table.clear(); return kit.show(kit.world, 0.26);
+        mug(); table.clear(); if (t < 2.6) air.render(kit.cam, 5); return kit.show(kit.world, 0.26);
       }
-      if (t >= OUT) { house(); dawnOnCup(1); back.value = 0; coffeeU.uBrew.value = 1; return table.draw(t, home); }
+      if (t >= OUT) { house(); dawnOnCup(1); back.value = 0; coffeeU.uBrew.value = 1; return table.draw(t, home, () => air.render(kit.cam, 5)); }
       uAir.uOne.value = 1; uAir.uCast.value.w = 0; middle.draw(t);
     },
   };
