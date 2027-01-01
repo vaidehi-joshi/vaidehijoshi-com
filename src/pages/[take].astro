@@ -12,7 +12,7 @@ import { site } from "../data/site";
 import { cuts, type Cut, type TakeName } from "../lab/takes/cuts";
 import "../styles/takes/cup.css";
 import.meta.glob("../styles/takes/*.css", { eager: true });
-const first = import.meta.glob<{ default: ImageMetadata }>("../assets/first/*.webp", { eager: true }), opening = (shape: string) => first[`../assets/first/${Astro.props.cut.out ? "clouds" : "window"}-${shape}.webp`].default.src;
+const first = import.meta.glob<{ default: ImageMetadata }>("../assets/first/*.webp", { eager: true }), opening = (shape: string) => first[`../assets/first/${(Astro.props.cut as Cut).out ? "clouds" : "window"}-${shape}.webp`].default.src;
 export const getStaticPaths = () => Object.values(cuts).map((cut) => ({ params: { take: cut.name }, props: { cut } }));
 const { cut } = Astro.props as { cut: Cut }, Me = ({ above: cup, depends } satisfies Record<TakeName, unknown>)[cut.name as TakeName], files = import.meta.glob<{ default: ImageMetadata }>("../assets/paintings/*.webp", { eager: true });
 const art = Object.fromEntries(Object.entries(files).map(([k, v]) => [k.split("/").pop()!.replace(".webp", ""), v.default.src])), face = await getImage({ src: files["../assets/paintings/artist.webp"].default, width: 640, format: "webp" });
