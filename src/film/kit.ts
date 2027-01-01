@@ -32,7 +32,7 @@ export const HOME = [0.5, 1.5, -2.12, -0.04, 1.38, 0, 38];
 export interface Look { ox?: number; oy?: number; sway?: number; near?: number; up?: Vector3; cam?: PerspectiveCamera }
 export interface Kit {
   renderer: WebGLRenderer; world: Scene; cam: PerspectiveCamera; env: Texture; phone: boolean; room: ReturnType<typeof makeRoom>; girl: ReturnType<typeof makeGirl>; coffee: Mesh<BufferGeometry, Material>;
-  readonly size: { w: number; h: number; /** Taller than it is wide. */ tall: boolean; /** Pixels in the drawing. */ px: Vector2 };
+  readonly size: { w: number; h: number; /** How tall the drawing is. On a phone it goes on below the picture, behind the browser's bar, which comes and goes. */ full: number; /** Taller than it is wide. */ tall: boolean; /** Pixels in the drawing. */ px: Vector2 };
   readonly clock: number;
   /** Load a picture. */ picture(url: string): Texture;
   /** Point a camera: position, target, field of view. */ aim(v: number[], o?: Look): PerspectiveCamera;
@@ -65,7 +65,7 @@ export function play(host: HTMLElement, make: (kit: Kit) => Take, opt: Options):
     fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vU; void main(){ vec3 c=max(texture2D(tDiffuse,vU).rgb,0.); vec2 q=vU-.5; c*=1.-dot(q,q)*.32; gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); gl_FragColor.rgb+=(n-.5)/200.; }` });
   composer.addPass(pass); composer.addPass(bloom); composer.addPass(finish);
 
-  const size = { w: 1, h: 1, tall: false, px: new Vector2(1, 1) }, targets: { t: WebGLRenderTarget; k: number }[] = [], loader = new TextureLoader(), side = new Vector3(), look = new Vector3(), UP = new Vector3(0, 1, 0);
+  const size = { w: 1, h: 1, full: 1, tall: false, px: new Vector2(1, 1) }, targets: { t: WebGLRenderTarget; k: number }[] = [], loader = new TextureLoader(), side = new Vector3(), look = new Vector3(), UP = new Vector3(0, 1, 0);
   const c = { nf: new Color("#a79cff"), df: new Color("#ffa25e"), nh: new Color("#8d7cff"), dh: new Color("#ffb7a0"), np: new Color("#5a45a8"), dp: new Color("#ffb08e") }, bright = room.puffs.map((p) => p.material.color.clone());
   let want = 0, now = 0, clock = 0, mx = 0, my = 0, px = 0, py = 0, raf = 0, last = 0, vel = 0, cut = 0, hop = 0, warm = false, gone = false, dawn = -1;
 
@@ -75,7 +75,7 @@ export function play(host: HTMLElement, make: (kit: Kit) => Take, opt: Options):
     aim(v, o = {}) {
       const k = o.cam ?? cam, s = o.sway ?? 0.05; k.up.copy(o.up ?? UP); k.near = o.near ?? 0.006; k.position.set(v[0], v[1], v[2]); look.set(v[3], v[4], v[5]); k.lookAt(look);
       if (s) { side.set(1, 0, 0).applyQuaternion(k.quaternion); k.position.addScaledVector(side, px * s); side.set(0, 1, 0).applyQuaternion(k.quaternion); k.position.addScaledVector(side, py * s * 0.6); k.lookAt(look); }
-      k.fov = v[6]; k.aspect = size.w / size.h; if (o.ox || o.oy) k.setViewOffset(size.w, size.h, -(o.ox ?? 0) * size.w, (o.oy ?? 0) * size.h, size.w, size.h); else k.clearViewOffset(); k.updateProjectionMatrix(); k.updateMatrixWorld(); return k;
+      k.fov = v[6]; k.aspect = size.w / size.h; if (o.ox || o.oy || size.full !== size.h) k.setViewOffset(size.w, size.h, -(o.ox ?? 0) * size.w, (o.oy ?? 0) * size.h, size.w, size.full); else k.clearViewOffset(); k.updateProjectionMatrix(); k.updateMatrixWorld(); return k;
     },
     light(d) {
       if (d === dawn) return; dawn = d; uSky.uDawn.value = d; front.color.lerpColors(c.nf, c.df, d); front.intensity = mix(1.5, 3.2, d); front.position.set(mix(1.6, -0.6, d), mix(3.2, 1.9, d), 4.3); fill.color.lerpColors(c.nh, c.dh, d); fill.intensity = mix(0.55, 0.7, d); rim.intensity = mix(2.4, 0.8, d); world.environmentIntensity = mix(0.2, 0.34, d);
@@ -98,7 +98,7 @@ export function play(host: HTMLElement, make: (kit: Kit) => Take, opt: Options):
   const take = make(kit), draw = () => { uSky.uT.value = clock; take.draw(now); opt.onFrame(now, cut); };
 
   const fit = () => {
-    size.w = host.clientWidth || 1; size.h = host.clientHeight || 1; size.tall = size.w / size.h < 0.9; const r = renderer.getPixelRatio(); renderer.setSize(size.w, size.h, false); composer.setPixelRatio(r); composer.setSize(size.w, size.h); size.px.set(Math.round(size.w * r), Math.round(size.h * r)); bloom.setSize(size.px.x / 2, size.px.y / 2); for (const { t, k } of targets) t.setSize(Math.round(size.px.x * k), Math.round(size.px.y * k)); if (opt.still) draw();
+    size.w = host.clientWidth || 1; size.full = host.clientHeight || 1; size.h = Math.min(size.full, host.parentElement?.clientHeight || size.full); size.tall = size.w / size.h < 0.9; const r = renderer.getPixelRatio(); renderer.setSize(size.w, size.full, false); composer.setPixelRatio(r); composer.setSize(size.w, size.full); size.px.set(Math.round(size.w * r), Math.round(size.full * r)); bloom.setSize(size.px.x / 2, size.px.y / 2); for (const { t, k } of targets) t.setSize(Math.round(size.px.x * k), Math.round(size.px.y * k)); if (opt.still) draw();
   };
   // If frames run long, trade a little sharpness for smoothness. If that changes nothing, the browser is capping the
   // frame rate (battery saver does), so take the sharpness back and leave it alone.

@@ -22,14 +22,14 @@ export function makeWake(kit: Kit) {
   const path = new Vector4(), push = new Vector2(), calm = { value: 1 }, back = { value: 1 }, blow = pass(AIR, { uPath: { value: path }, uPush: { value: push }, uCalm: calm }), carry = pass(CLOUD, { tCloud, uBack: back });
   // Where the pointer is, and where it was when we last looked.
   const at = new Vector2(), was = new Vector2(), speed = new Vector2(); let known = false, rest = 99, clock = 0;
-  const point = (x: number, y: number) => { at.set(x / kit.size.h, 1 - y / kit.size.h); if (!known) was.copy(at); known = true; };
+  const point = (x: number, y: number) => { at.set(x / kit.size.full, 1 - y / kit.size.full); if (!known) was.copy(at); known = true; };
   addEventListener("pointermove", (e) => { if (e.pointerType !== "touch") point(e.clientX, e.clientY); }, { passive: true }); document.documentElement.addEventListener("pointerleave", () => { known = false; });
   addEventListener("touchstart", () => { known = false; }, { passive: true }); addEventListener("touchmove", (e) => point(e.touches[0].clientX, e.touches[0].clientY), { passive: true }); addEventListener("touchend", () => { known = false; }, { passive: true });
   return () => {
     const d = Math.min(0.05, kit.clock - clock); clock = kit.clock; if (d <= 0) return; if (!known) was.copy(at);
     // A quick flick moves the clouds no more than an easy sweep does.
     speed.subVectors(at, was).divideScalar(d); const v = speed.length(), moved = v > 0.01; rest = moved ? 0 : rest + d; uAir.uStir.value = rest < 9 ? 1 : 0; if (rest >= 9) return;
-    push.copy(speed).multiplyScalar(moved ? (Math.min(v, 0.6) / v) * (1 - Math.exp(-d * 5)) : 0); path.set(was.x, was.y, at.x, at.y); was.copy(at); dt.value = d; shape.value = kit.size.w / kit.size.h; calm.value = Math.exp(-d / 0.75); back.value = Math.exp(-d / 1.9);
+    push.copy(speed).multiplyScalar(moved ? (Math.min(v, 0.6) / v) * (1 - Math.exp(-d * 5)) : 0); path.set(was.x, was.y, at.x, at.y); was.copy(at); dt.value = d; shape.value = kit.size.w / kit.size.full; calm.value = Math.exp(-d / 0.75); back.value = Math.exp(-d / 1.9);
     kit.film(blow, cam, air[1]); air.reverse(); tAir.value = air[0].texture; kit.film(carry, cam, cloud[1]); cloud.reverse(); tCloud.value = cloud[0].texture; uAir.uWake.value = cloud[0].texture;
   };
 }

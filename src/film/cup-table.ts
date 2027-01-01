@@ -116,14 +116,14 @@ export function makeTable(kit: Kit, when: { /** The sky turns out to be coffee. 
   };
   const sun = new Vector3(), a = new Vector3(), b = new Vector3(), c = new Vector3();
   const look = (x: number, y: number, r: number, lens: number, sway: number) => { const tan = Math.tan((lens / 2) * RAD), far = R / (r * tan); kit.aim([-x * far * tan, far, y * far * tan, -x * far * tan, 0, y * far * tan, lens], { cam, up, near: 0.004, sway: far * sway }); return far; };
-  const px = (v: Vector3) => { v.project(cam); v.x *= kit.size.w / 2; v.y *= -kit.size.h / 2; return v; };
+  const px = (v: Vector3) => { v.project(cam); const { w, h, full } = kit.size; v.x *= w / 2; v.y = (full - h - v.y * full) / 2; return v; };
   return {
     scene,
     /** Returns false once there is nothing left of it to see. home: points the other camera at the sunrise. clouds: draws what lies outside her window. */
     draw(t: number, home: (t: number) => void, clouds: () => void) {
-      plan(); const { w, h, tall } = kit.size, { over, leave } = when, rise = ramp(t, over, over + 1.5), slide = ramp(t, over + 0.3, over + 1.55), off = ramp(t, leave, leave + 1.2), hold = ease(t, over + 1.5, leave);
+      plan(); const { w, h, full, tall } = kit.size, { over, leave } = when, rise = ramp(t, over, over + 1.5), slide = ramp(t, over + 0.3, over + 1.55), off = ramp(t, leave, leave + 1.2), hold = ease(t, over + 1.5, leave);
       let x = rest[0] * slide, y = rest[1] * slide, r = Math.exp(mix(Math.log(R / (when.low * Math.tan(25 * RAD))), Math.log(rest[2]), rise)) * (1 + 0.018 * hold); const lens = mix(50, LENS, ramp(t, over + 0.05, over + 1.3));
-      if (t > leave) { home(t); sun.set(-0.13, 0.055, 1).normalize().multiplyScalar(60).add(kit.cam.position).project(kit.cam); const sr = Math.tan(0.057) / Math.tan((kit.cam.fov / 2) * RAD); x = mix(x, (sun.x * w) / h, off); y = mix(y, sun.y, off); r = Math.exp(mix(Math.log(r), Math.log(sr), off)); }
+      if (t > leave) { home(t); sun.set(-0.13, 0.055, 1).normalize().multiplyScalar(60).add(kit.cam.position).project(kit.cam); const sr = Math.tan(0.057) / Math.tan((kit.cam.fov / 2) * RAD); x = mix(x, (sun.x * w) / h, off); y = mix(y, 1 - ((1 - sun.y) * full) / h, off); r = Math.exp(mix(Math.log(r), Math.log(sr), off)); }
       const far = look(x, y, r, lens, 0.03 * ease(t, over + 0.5, over + 1.5) * (1 - off));
       const milk = ease(t, over, over + 0.55), wide = (far * Math.tan(DISC)) / R; foamU.uBrew.value = ease(t, over, over + 0.5); foamU.uMilk.value = milk; foamU.uWide.value = mix(Math.min(wide, 1.1), 1.35, ramp(t, over + 0.1, over + 1.2)) + 0.45 * ease(t, over + 1.3, over + 1.8); /* on the way out the milk stirs again, and no arm of it may leave bare coffee at the wall */ foamU.uSwirl.value = Math.max(1 - ramp(t, over + 0.45, over + 1.75), 0.9 * ramp(t, leave + 0.05, leave + 1.1)); foamU.uGold.value = ease(t, leave + 0.45, leave + 1.15);
       light.uDusk.value = 0.5 * ease(t, leave + 0.35, leave + 1.2); if (tall) { light.uBars.value.set(5, 6.3, 6.3, 7.3); light.SUNWARD.value.set(0.94, 0.34); /* shadows fall away from the words below the cup */ } else light.SUNWARD.value.set(0.76, -0.65),  light.uBars.value.set(3.3 + 0.26 * hold, 4.6, 2.05 + 0.2 * hold, 3.2);
@@ -132,7 +132,7 @@ export function makeTable(kit: Kit, when: { /** The sky turns out to be coffee. 
       a.copy(where); a.x += miss * (tall ? 0.2 * w : 0.52 * w) * pixel; a.z += miss * (tall ? 0.78 * h : 0.12 * h) * pixel; a.y = -DEEP; paper.uPaper.value.set(a.x / R, a.z / R, size.x, size.y);
       if (bill) { const k = 100 * pixel; b.set(a.x + Math.cos(tilt) * k, -DEEP, a.z + Math.sin(tilt) * k); c.set(a.x - Math.sin(tilt) * k, -DEEP, a.z + Math.cos(tilt) * k); px(a); px(b); px(c); bill.style.transform = `translate(-50%,-50%) matrix(${((b.x - a.x) / 100).toFixed(5)},${((b.y - a.y) / 100).toFixed(5)},${((c.x - a.x) / 100).toFixed(5)},${((c.y - a.y) / 100).toFixed(5)},${a.x.toFixed(2)},${a.y.toFixed(2)})`; }
       const open = ramp(t, leave + 0.95, leave + 1.95); lid.visible = false; if (open <= 0) return kit.show(scene, 0.26, cam); clouds();
-      if (open < 1) { kit.film(scene, cam, shot); lid.visible = true; (lid.material as ShaderMaterial).uniforms.uRes.value.copy(kit.size.px); (lid.material as ShaderMaterial).uniforms.uSun.value.set(x, y, open * 6.5); }
+      if (open < 1) { kit.film(scene, cam, shot); lid.visible = true; (lid.material as ShaderMaterial).uniforms.uRes.value.copy(kit.size.px); (lid.material as ShaderMaterial).uniforms.uSun.value.set((x * h) / full, 1 - ((1 - y) * h) / full, open * 6.5); }
       kit.show(kit.world, 0.26);
     },
     clear() { lid.visible = false; },
