@@ -1,0 +1,19 @@
+---
+/** It was her coffee all along, and this is what she always has. A café receipt, with the years where the prices go. */
+import { Image } from "astro:assets";
+import cup from "../assets/me/cup.webp";
+import { artist } from "../data/works";
+const { at } = Astro.props as { at: string }, awards = artist.awards.map((a) => a.split(/, (?=\d{4}$)/));
+---
+<section class="cap me" data-at={at}>
+  <Image class="face" src={cup} alt="A cup of coffee with Vaidehi's portrait in the foam" width={880} loading="lazy" />
+  <div class="receipt" data-part="receipt">
+    <h2>The usual</h2>
+    <ul>{artist.study.map(([place, what, years]) => <li><strong>{place}</strong><i aria-hidden="true"></i><span class="when">{years}</span><span class="what">{what}</span></li>)}</ul>
+    <h3>Skills</h3>
+    <p class="skills">{artist.skills}</p>
+    <h3>Awards</h3>
+    <ul>{awards.map(([what, year]) => <li><span>{what}</span><i aria-hidden="true"></i><span class="when">{year}</span></li>)}</ul>
+    <button type="button" class="more" data-gallery>See everything I've built</button>
+  </div>
+</section>

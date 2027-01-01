@@ -1,6 +1,6 @@
 /** The resume, hung as an exhibition. Facts come from the resume; only the painting titles are invented. */
 export interface Work { id: string; painting: string; after: string; org: string; role: string; dates: string; place?: string; stat?: [string, string]; medium: string; notes: string[]; /** Public repository, if there is one. */ source?: string }
-export const jobs: Work[] = [
+const jobs: Work[] = [
   { id: "realfast", painting: "The Morning Briefing", after: "Sonia Delaunay", org: "Realfast", role: "Forward Deployed Engineer", dates: "Apr 2026 – Present", place: "Remote", stat: ["4", "data sources, one pipeline"], medium: "Google ADK, PostgreSQL, BigQuery, Cloud Run Jobs, Terraform, Ruby on Rails",
     notes: ["Built and deployed a production multi-agent AI system that automates investment research.", "Portfolio managers get daily news digests, ask questions and request company briefs as PDFs, all inside Slack.", "Brought PitchBook, Meltwater, PostgreSQL and BigQuery into one retrieval pipeline.", "Deployed it on Google Cloud, with automated testing."] },
   { id: "neoscale", painting: "Nine Good Girls, One Upload", after: "Andy Warhol", org: "Neoscale", role: "Software Developer", dates: "Nov 2025 – Apr 2026", place: "Remote", medium: "Next.js Workflows, Supabase Storage, Gemini Nano Banana v2",
@@ -16,7 +16,7 @@ export const jobs: Work[] = [
   { id: "walmart-intern", painting: "Somewhere to Put the Servers", after: "an ordnance survey map", org: "Walmart Global Tech", role: "Software Development Intern", dates: "May 2019 – Jul 2019", place: "Bangalore, India", stat: ["30%", "better site allocation"], medium: "Python, R, SQL",
     notes: ["Built a machine learning tool that improved data center location allocation by 30%.", "Improved the response time of a critical API by 65%.", "Made database queries perform 40% better by normalizing the schema and rewriting repositories."] },
 ];
-export const projects: Work[] = [
+const projects: Work[] = [
   { id: "shorts", painting: "The Treachery of Uploads", after: "René Magritte", org: "YouTube Shorts Pipeline", role: "Personal project", dates: "Oct 2026 – Nov 2026", medium: "Python, React, TypeScript, Remotion, LLMs, Cloudflare Workers AI",
     notes: ["Takes any topic, researches it, writes the script, makes the visuals and voiceover, adds captions and music, and uploads the video to YouTube.", "I built the React video renderer and an LLM step that checks the facts.", "I rebuilt topic discovery across Google News, Reddit and RSS, and added free image generation.", "I built an LLM agent that turns email feedback into tested, automatically merged improvements."]},
   { id: "clothverse", painting: "Thirteen Threads", after: "Anni Albers", org: "Clothverse", role: "Personal project", dates: "Dec 2023 – Mar 2024", stat: ["13", "microservices"], medium: "Kafka, Node.js, Spring Boot, React, Redis, MongoDB, MySQL",
@@ -24,10 +24,9 @@ export const projects: Work[] = [
   { id: "chores", painting: "Still Life with Someone Else's Dishes", after: "Giorgio Morandi", org: "Chore Tracker", role: "Personal project", dates: "Nov 2023 – Feb 2024", medium: "Next.js, Supabase, SQL, Vercel", notes: ["An app for keeping track of who does which chores.", "Designed the interface and the SQL database behind it, and hosted it on Vercel."], source: "https://github.com/vaidehi-joshi/chore-tracker" },
   { id: "garage", painting: "Garage, 11 p.m.", after: "Edward Hopper", org: "Garage Door Automation", role: "Personal project", dates: "Aug 2023 – Dec 2023", medium: "ESP32, Raspberry Pi, Home Assistant", notes: ["Built the hardware and software to automate a Chamberlain garage door with open-source tools.", "Connected it to Home Assistant, which opens it up to more than 3,000 plugins."] },
 ];
-/** What the bits spell in the middle of the gallery: oldest first, ending on now. */
-export const highlights: { big: string; head: string; body: string }[] = [
-  { big: "$65M", head: "more revenue at Walmart", body: "I integrated an API that works out drug prices as they change." },
-  { big: "13", head: "microservices in Clothverse", body: "I designed an online shop as 13 separate services, with Kafka carrying the messages." },
+/** The three figures in the sky, in this order: the number, and the two lines under it. */
+export const highlights = [
+  { big: "$65M", head: "more revenue at Walmart", body: "One drug pricing integration did that.\nI also optimized downloads for 3M invoices." },
   { big: "93%", head: "shorter lead time at Intrax", body: "I built a self-service promo code system, so nobody has to wait for an engineer." },
   { big: "AI", head: "doing investment research at Realfast", body: "I built the multi-agent system. Portfolio managers just ask it questions in Slack." },
 ];

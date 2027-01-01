@@ -1,13 +1,10 @@
 ---
-import "@fontsource/rozha-one/latin-400.css";
+import "@fontsource-variable/archivo/wdth.css";
 import "@fontsource-variable/hanken-grotesk/wght.css";
 import "../styles/global.css";
-import displayFont from "@fontsource/rozha-one/files/rozha-one-latin-400-normal.woff2?url";
+import headlines from "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url";
 import { site } from "../data/site";
-
-/** The font of the biggest words on the page, fetched early. */
-const { font = displayFont } = Astro.props as { font?: string };
-const url = new URL(Astro.url.pathname, Astro.site);
+const url = new URL(Astro.url.pathname, Astro.site), picture = new URL("/social-image.jpg", Astro.site);
 ---
 <!doctype html>
 <html lang="en">
@@ -16,14 +13,22 @@ const url = new URL(Astro.url.pathname, Astro.site);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{site.title}</title>
     <meta name="description" content={site.description} />
-    <meta name="theme-color" content="#0e0a12" />
+    <meta name="theme-color" content="#0b0820" />
     <link rel="canonical" href={url} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" href={font} as="font" type="font/woff2" crossorigin />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href={headlines} as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={url} />
+    <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={site.title} />
     <meta property="og:description" content={site.description} />
+    <meta property="og:image" content={picture} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={site.picture} />
+    <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

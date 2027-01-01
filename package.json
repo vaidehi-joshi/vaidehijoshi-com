@@ -9,8 +9,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro check && astro build",
-    "preview": "astro preview",
-    "variants": "node scripts/variants.mjs"
+    "preview": "astro preview"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
@@ -20,9 +19,7 @@
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.2",
     "@fontsource-variable/hanken-grotesk": "^6.0.2",
-    "@fontsource/rozha-one": "^6.0.0",
     "astro": "^7.3.8",
-    "cannon-es": "^0.20.0",
     "three": "^0.188.0"
   },
   "overrides": {

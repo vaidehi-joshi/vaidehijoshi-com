@@ -1,7 +1,0 @@
-/* cream */
-/* cream: moon and sun sit high up between the links, so the shade behind those only lies in the corners. It is plum, because it also lies over pale milk. */
-.film[data-take="cream"] .top::before { inset: 0 0 -10rem; background: radial-gradient(38% 100% at 0 0, rgb(34 12 72 / 0.64), rgb(34 12 72 / 0.46) 25%, rgb(34 12 72 / 0.25) 50%, rgb(34 12 72 / 0.08) 76%, transparent), radial-gradient(52% 100% at 100% 0, rgb(34 12 72 / 0.64), rgb(34 12 72 / 0.46) 25%, rgb(34 12 72 / 0.25) 50%, rgb(34 12 72 / 0.08) 76%, transparent); }
-.film[data-take="cream"] .fact { bottom: 5vh; text-shadow: 0 1px 14px rgb(14 6 40 / 0.75), 0 0 40px rgb(14 6 40 / 0.5); }
-.film[data-take="cream"] .cap.fact p { color: #f6f0ff; }
-.film[data-take="cream"] .fact::before { content: ""; position: absolute; z-index: -1; inset: -3.5rem 0 -5vh; background: radial-gradient(60% 100% at 50% 100%, rgb(18 7 46 / 0.62), rgb(18 7 46 / 0.34) 45%, transparent); }
-@media (max-aspect-ratio: 9/10) { .film[data-take="cream"] .top::before { inset: 0 0 -4rem; background: linear-gradient(rgb(34 12 72 / 0.58), rgb(34 12 72 / 0.3) 50%, transparent); } .film[data-take="cream"] .fact { bottom: 10vh; } .film[data-take="cream"] .fact::before { inset: -3.5rem 0 -10vh; background: linear-gradient(transparent, rgb(18 7 46 / 0.5) 35%, rgb(18 7 46 / 0.6)); } }
