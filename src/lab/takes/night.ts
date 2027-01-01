@@ -16,7 +16,7 @@ const DEG = Math.PI / 180, FAR = 58;
 const VEIL = new ShaderMaterial({ transparent: true, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2, vertexShader: `void main(){ vec4 w=modelMatrix*vec4(position,1.); gl_Position=projectionMatrix*viewMatrix*w; }`, fragmentShader: `void main(){ gl_FragColor=vec4(0.); }` });
 const seal = (o: Object3D) => { const all: Mesh[] = []; o.traverse((m) => { if (m instanceof Mesh) all.push(m); }); for (const m of all) { const v = new Mesh(m.geometry, VEIL); v.renderOrder = -2; m.renderOrder = -1; m.add(v); } };
 /** Compass bearings: 0 is over the roof towards the moon, 180 is out of the window towards the sun. */
-const BEARING = [-8, 31, 70, 109], ME = 154;
+const BEARING = [-8, 31, 70, 109], ME = 147;
 
 const solid = (paint: string, uniforms: Record<string, { value: unknown }>) => new ShaderMaterial({ uniforms: { ...uNight, ...uniforms }, transparent: true,
   vertexShader: `varying vec3 vN,vW; varying vec2 vU; varying float vY; void main(){ vU=uv; vY=position.y; vN=mat3(modelMatrix)*normal; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
@@ -96,7 +96,7 @@ export default function make(kit: Kit): Take {
         if (show > most && i < 2) { most = show; const r = m.rotation.y; uNight.uText.value = shape; uNight.uPlace.value.set(m.position.x, m.position.z, Math.cos(r), -Math.sin(r)); uNight.uCast.value.set(k * width, k, at, 0.96 * ease(show, 0.1, 0.75)); }
       });
       if (!most) uNight.uCast.value.w = 0;
-      const g = HANG(tall); chart.hang(g[0], g[1], g[2], g[3], g[4], g[5]); chart.tick(ramp(t, e + 0.55, m0 + 0.55), ease(t, m1 - 0.05, m1 + 0.9));
+      const g = HANG(tall); chart.hang(g[0], g[1], g[2], g[3], g[4], g[5]); chart.tick(ramp(t, e + 0.1, m0 + 0.5), ease(t, m1 - 0.05, m1 + 0.9));
       kit.show(world, 0.26);
     },
   };

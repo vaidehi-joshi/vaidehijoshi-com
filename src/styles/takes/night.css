@@ -30,4 +30,4 @@
 @media (min-aspect-ratio: 9/10) and (max-height: 559px) {
   .film[data-take="night"]:not([data-flat]) .me { padding: 0 48vw 1.25rem var(--edge); gap: 0.35rem; } .film[data-take="night"]:not([data-flat]) .me :is(.to, .skills) { font-size: 0.8125rem; } .film[data-take="night"]:not([data-flat]) .me .to strong { font-size: 0.9375rem; }
 }
-.film[data-take="night"][data-flat] .me .face { width: min(24rem, 100%); }
+.film[data-take="night"][data-flat] .me .face { width: min(26rem, 100%); mask: linear-gradient(#000 70%, transparent 98%), linear-gradient(to left, transparent, #000 16%); mask-composite: intersect; }
