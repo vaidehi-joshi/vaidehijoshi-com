@@ -45,10 +45,11 @@ export interface Kit {
   /** A texture as big as the screen, kept that way. */ target(scale?: number): WebGLRenderTarget;
   /** Extra step between drawing and glow. */ insert(p: Pass): void;
   /** Pin a caption to a point on screen, in pixels from the middle. */ pin(name: string, x: number, y: number): void;
+  /** The element marked data-part="name" in this film's page, to move or style from the scene. Look it up once, not every frame. */ part(name: string): HTMLElement | null;
 }
 export interface Take { draw(t: number): void; /** Scenes to get ready before anyone scrolls. */ scenes?: Scene[] }
 export interface Player { seek(t: number): void; leap(): void; destroy(): void }
-export interface Options { length: number; stills: number[]; still: boolean; art: Record<string, string>; onFrame(t: number, cut: number): void; pin(name: string, x: number, y: number): void }
+export interface Options { length: number; stills: number[]; still: boolean; art: Record<string, string>; onFrame(t: number, cut: number): void; pin(name: string, x: number, y: number): void; part(name: string): HTMLElement | null }
 
 export function play(host: HTMLElement, make: (kit: Kit) => Take, opt: Options): Player {
   const phone = innerWidth < 760, renderer = new WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
@@ -93,7 +94,7 @@ export function play(host: HTMLElement, make: (kit: Kit) => Take, opt: Options):
     show(scene, glow, k = cam) { pass.scene = scene; pass.camera = k; bloom.strength = glow; composer.render(); },
     film(scene, k, to) { renderer.setRenderTarget(to); renderer.clear(); renderer.render(scene, k); renderer.setRenderTarget(null); },
     target(k = 1) { const t = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: k === 1 ? samples : 0 }); targets.push({ t, k }); return t; },
-    insert(p) { composer.insertPass(p, 1); }, pin: opt.pin,
+    insert(p) { composer.insertPass(p, 1); }, pin: opt.pin, part: opt.part,
   };
   /** The little curl of steam above the mug. */
   const plume = (a: number) => { steam.visible = a > 0.02; if (!steam.visible) return; girl.mug.getWorldPosition(steam.position); steam.position.y += 0.19; steam.rotation.y = Math.atan2(cam.position.x - steam.position.x, cam.position.z - steam.position.z); steam.material.uniforms.uA.value = a; };

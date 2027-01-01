@@ -4,10 +4,15 @@ import "@fontsource-variable/archivo/wdth.css";
 import archivo from "@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url";
 import { getImage } from "astro:assets";
 import Works from "../components/Works.astro";
+import frame from "../components/me/frame.astro";
+import night from "../components/me/night.astro";
+import porcelain from "../components/me/porcelain.astro";
+import steam from "../components/me/steam.astro";
+import water from "../components/me/water.astro";
 import Base from "../layouts/Base.astro";
-import { artist, highlights, works } from "../data/works";
+import { highlights } from "../data/works";
 import { site } from "../data/site";
-import { cuts, type Cut } from "../lab/takes/cuts";
+import { cuts, type Cut, type TakeName } from "../lab/takes/cuts";
 import "../styles/takes/night.css";
 import "../styles/takes/water.css";
 import "../styles/takes/steam.css";
@@ -15,7 +20,7 @@ import "../styles/takes/frame.css";
 import "../styles/takes/porcelain.css";
 const first = import.meta.glob<{ default: ImageMetadata }>("../assets/first/*.webp", { eager: true }), opening = (shape: string) => first[`../assets/first/${Astro.props.cut.name === "night" ? "night" : "window"}-${shape}.webp`].default.src;
 export const getStaticPaths = () => Object.values(cuts).map((cut) => ({ params: { take: cut.name }, props: { cut } }));
-const { cut } = Astro.props as { cut: Cut }, files = import.meta.glob<{ default: ImageMetadata }>("../assets/paintings/*.webp", { eager: true });
+const { cut } = Astro.props as { cut: Cut }, Me = { frame, night, porcelain, steam, water }[cut.name as TakeName], files = import.meta.glob<{ default: ImageMetadata }>("../assets/paintings/*.webp", { eager: true });
 const art = Object.fromEntries(Object.entries(files).map(([k, v]) => [k.split("/").pop()!.replace(".webp", ""), v.default.src])), face = await getImage({ src: files["../assets/paintings/artist.webp"].default, width: 640, format: "webp" });
 ---
 <Base font={archivo}>
@@ -32,14 +37,7 @@ const art = Object.fromEntries(Object.entries(files).map(([k, v]) => [k.split("/
       <p class="cap line left" data-at="1.0,1.95">I'm just a girl, standing in front of a bug,</p>
       <p class="cap line right" data-at="2.1,3.0">pretending she knows what went wrong.</p>
       {highlights.map((h, i) => <section class="cap fact" data-pin={`fact${i}`} data-at={`${cut.facts[i] - cut.hold},${cut.facts[i] + cut.hold}`}><h2><span class="big">{h.big} </span>{h.head}</h2><p>{h.body}</p></section>)}
-      <section class="cap me" data-pin="me" data-at={`${cut.me[0] - 0.45},${cut.me[1]}`}>
-        <h2>About the artist</h2>
-        <img class="face" src={face.src} alt="" width={640} height={800} loading="lazy" />
-        {artist.study.map(([a, b, c]) => <p><strong>{a}</strong><br />{b}, {c}</p>)}
-        <p><strong>Skills</strong><br />{artist.skills}</p>
-        <p><strong>Awards</strong><br />{artist.awards.map((a) => <>{a}<br /></>)}</p>
-        <button type="button" class="more" data-gallery>See all {works.length} works</button>
-      </section>
+      <Me at={`${cut.me[0] - 0.45},${cut.me[1]}`} face={face.src} />
       <section class="cap end" data-at={`${cut.end - 0.55},999`}>
         <h2>And that was one sip.</h2>
         <p>Time for a second sip?</p>
@@ -66,7 +64,7 @@ const art = Object.fromEntries(Object.entries(files).map(([k, v]) => [k.split("/
   const start = async () => {
     try {
       const [{ play }, { default: make }] = await Promise.all([import("../lab/takes/kit"), takes[cut.name as TakeName](), document.fonts.load("850 40px 'Archivo Variable'", "$65M").catch(() => {})]);
-      const film = play(host, make, { length: cut.length, still, art: JSON.parse(root.dataset.paintings!), stills: [0, 2.05, ...cut.facts, cut.me[0] + 0.3, cut.length], onFrame, pin(name, x, y) { const el = pins.get(name); if (el) { el.style.setProperty("--x", `${x.toFixed(1)}px`); el.style.setProperty("--y", `${y.toFixed(1)}px`); } } });
+      const film = play(host, make, { length: cut.length, still, art: JSON.parse(root.dataset.paintings!), stills: [0, 2.05, ...cut.facts, cut.me[0] + 0.3, cut.length], onFrame, part: (name) => root.querySelector<HTMLElement>(`[data-part="${name}"]`), pin(name, x, y) { const el = pins.get(name); if (el) { el.style.setProperty("--x", `${x.toFixed(1)}px`); el.style.setProperty("--y", `${y.toFixed(1)}px`); } } });
       const read = () => film.seek((scrollY / Math.max(1, range())) * cut.length); addEventListener("scroll", read, { passive: true }); addEventListener("resize", read); read(); root.dataset.ready = "";
       root.toggleAttribute("data-still", still); $("[data-go]").addEventListener("click", (e) => { e.preventDefault(); film.leap(); scrollTo({ top: 0, behavior: "instant" }); });
     } catch (e) { console.error(e); root.dataset.flat = ""; }
